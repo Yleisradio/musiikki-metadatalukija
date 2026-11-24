@@ -63,6 +63,11 @@ ja poistaa `/api`-etuliitteen, kuten Dockerin Nginx-välityskin.
 Backendin TypeScript-koodin voi kääntää hakemistossa `backend/` komennolla
 `npm run build`.
 
+## Kubernetes
+
+Ohjeet paikallisen Kubernetes-ympäristön käynnistämiseen sekä palvelimelle tai
+OpenShift-klusteriin asentamiseen ovat tiedostossa [infra/README.md](infra/README.md).
+
 Frontendin voi kääntää ja sen tyypit tarkistaa hakemistossa `frontend/`
 komennoilla `npm run build` ja `npm run typecheck`. Frontendin nykyiset
 TypeScript-testit voi suorittaa komennolla `npm test -- --watchAll=false`.
