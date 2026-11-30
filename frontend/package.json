@@ -2,6 +2,9 @@
   "name": "metadata-composer",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "dependencies": {
     "@romanize/korean": "^0.1.1",
     "@testing-library/dom": "^10.4.0",
