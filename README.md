@@ -50,6 +50,11 @@ docker compose up --build
 Frontend avautuu osoitteessa http://localhost:3000. 
 frontendin `/api/`-pyynnöt välitetään backendille.
 
+Frontend käyttää Node.js 24 LTS:ää. Paikalliseen kehitykseen vaaditaan Node 24
+tai uudempi; version voi valita esimerkiksi `nvm use` -komennolla
+hakemistossa `frontend/` (`.nvmrc`). Dockerin frontend-build käyttää samaa
+Node-versiota.
+
 Frontendin voi käynnistää myös paikallisesti komennolla `npm start`
 hakemistossa `frontend/`, kun backend on käynnissä Docker Composella.
 Kehityspalvelin välittää `/api/`-pyynnöt osoitteeseen `http://localhost:3001`
