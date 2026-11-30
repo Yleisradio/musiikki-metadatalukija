@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import MainMetadataView from './MainMetadataView';
+import { createSummaryData } from '../testUtils/metadataFixtures';
 
 test('hides the album art frame until an image is available', () => {
-  const cleanData = { songwriters: [] };
-  const { rerender } = render(<MainMetadataView cleanData={cleanData} />);
+  const cleanData = createSummaryData();
+  const { rerender } = render(<MainMetadataView cleanData={cleanData} albumArt={null} />);
   expect(screen.queryByAltText('Albumin kansikuva')).not.toBeInTheDocument();
 
   rerender(
@@ -15,7 +16,7 @@ test('hides the album art frame until an image is available', () => {
 test('renders summary metadata and album art in the main view', () => {
   render(
     <MainMetadataView
-      cleanData={{ title: 'Test', performers: 'Artist', songwriters: ['Writer'] }}
+      cleanData={createSummaryData({ title: 'Test', performers: 'Artist', songwriters: ['Writer'] })}
       albumArt="data:image/jpeg;base64,abc"
     />
   );

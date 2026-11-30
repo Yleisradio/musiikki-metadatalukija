@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import MetadataView from './MetadataView';
-import { mapMetadataToTrack } from '../utils/trackMetadata';
+import MetadataView from '../testUtils/TestMetadataView';
+import { mapRecognizedMetadata as mapMetadataToTrack } from '../testUtils/metadataFixtures';
 import { addItunesMarker } from '../testUtils/metadataFixtures';
+import { TrackMetadata } from '../types';
 
 test('builds the track catalog number from the album catalog number and track number', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({
     common: { track: { no: 9 } }
   }));
@@ -36,7 +37,7 @@ test('builds the track catalog number from the album catalog number and track nu
 });
 
 test('does not zero-pad track catalog numbers for track numbers of ten or more', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({
     common: { track: { no: 10 } }
   }));
@@ -54,14 +55,14 @@ test('does not zero-pad track catalog numbers for track numbers of ten or more',
 });
 
 test('updates the track catalog number when the track number changes or is cleared', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({
     common: { track: { no: 3 } }
   }));
   const { rerender } = render(
     <MetadataView trackMetadata={trackMetadata} onTrackMetadataChange={onTrackMetadataChange} />
   );
-  const changeField = (label, value) => {
+  const changeField = (label: string, value: string) => {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
     const updated = onTrackMetadataChange.mock.lastCall[0];
     rerender(<MetadataView trackMetadata={updated} onTrackMetadataChange={onTrackMetadataChange} />);
@@ -89,7 +90,7 @@ test('updates the track catalog number when the track number changes or is clear
 });
 
 test('does not keep a manual track catalog number when a track number is entered without an album ID', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({ common: {} }));
   const { rerender } = render(
     <MetadataView trackMetadata={trackMetadata} onTrackMetadataChange={onTrackMetadataChange} />

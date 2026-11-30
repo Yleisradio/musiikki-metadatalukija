@@ -5,6 +5,7 @@ import path from "node:path";
 import { decode } from "@jridgewell/sourcemap-codec";
 import { restoreSourceMaps } from "../scripts/restore-dependency-source-maps.cjs";
 import entries from "../source-maps/dependencies.json";
+import { required } from "./testUtils/assertions";
 
 test("restores maps only when all installed files match their checksums", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-maps-"));
@@ -48,7 +49,7 @@ test("bundled maps match the installed files and include their TypeScript source
 });
 
 test("the reordered static initializer maps to its original source line", () => {
-    const entry = entries.find(({ file }) => file === "music-metadata/lib/common/GenericTagMapper.js");
+    const entry = required(entries.find(({ file }) => file === "music-metadata/lib/common/GenericTagMapper.js"));
     const javascript = fs.readFileSync(path.join(__dirname, "../node_modules", entry.file), "utf8");
     const generatedLine = javascript.split("\n").findIndex((line) => line === "CommonTagMapper.maxRatingScore = 1;");
     const sourceLine = entry.map.sourcesContent[0].split("\n")

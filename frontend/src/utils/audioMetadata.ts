@@ -1,9 +1,8 @@
 import { cleanText } from "./metadata";
 import { getItunesComposerNames } from "./metadataMappers/itunes";
-import { IAudioMetadata } from "music-metadata-browser";
 import { AudioMetadata, SummaryData } from "../types";
 
-export function serializeMetadata(metadata: IAudioMetadata): AudioMetadata {
+export function serializeMetadata(metadata: AudioMetadata): AudioMetadata {
     return JSON.parse(JSON.stringify(metadata, (key, value) => {
         if (key === "data" && typeof value === "object") {
             return "Image binary data is very long so it is hidden for convenience";
@@ -12,7 +11,7 @@ export function serializeMetadata(metadata: IAudioMetadata): AudioMetadata {
     }));
 }
 
-export function getAlbumArt(metadata: IAudioMetadata) {
+export function getAlbumArt(metadata: { common?: { picture?: { format: string; data: Uint8Array }[] } }) {
     const picture = metadata.common?.picture?.[0];
     if (!picture) return null;
 

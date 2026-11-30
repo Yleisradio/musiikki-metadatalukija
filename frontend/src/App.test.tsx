@@ -3,13 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { parseBlob } from 'music-metadata-browser';
 import App from './App';
 import { NotificationProvider } from './components/Notifications';
-import { addItunesMarker } from './testUtils/metadataFixtures';
+import { addItunesMarker, mockAudioParser } from './testUtils/metadataFixtures';
+import { required } from './testUtils/assertions';
+import { AudioMetadata } from './types';
 
 jest.mock('music-metadata-browser', () => ({ parseBlob: jest.fn() }));
+const mockParseBlob = mockAudioParser(parseBlob);
 
 const originalFetch = global.fetch;
 beforeEach(() => {
-  parseBlob.mockReset();
+  mockParseBlob.mockReset();
 });
 afterEach(() => {
   global.fetch = originalFetch;
@@ -33,7 +36,7 @@ test('updates the track catalog number as the album ID is typed or pasted', asyn
   const metadata = addItunesMarker({
     common: { title: 'Test', track: { no: 3 } }
   });
-  parseBlob.mockResolvedValue(metadata);
+  mockParseBlob.mockResolvedValue(metadata);
   global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 201 });
   renderApp();
 
@@ -60,13 +63,15 @@ test('updates the track catalog number as the album ID is typed or pasted', asyn
 
   userEvent.click(screen.getByRole('button', { name: 'Lähetä' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
-  const sentTrack = JSON.parse(global.fetch.mock.calls[0][1].body).tracks[0];
+  const body = jest.mocked(global.fetch).mock.calls[0][1]?.body;
+  if (typeof body !== 'string') throw new Error('Expected a JSON request body');
+  const sentTrack = JSON.parse(body).tracks[0];
   expect(sentTrack.album.custom.CustomID).toBe('PASTED-123');
   expect(sentTrack.custom.CustomID).toBe('PASTED-123-03');
 });
 
 test('shows editable, mapped and original metadata side by side and keeps original unchanged', async () => {
-  parseBlob.mockResolvedValue({
+  mockParseBlob.mockResolvedValue({
     common: { title: 'Original title' },
     format: { duration: 12 },
     native: {
@@ -84,9 +89,9 @@ test('shows editable, mapped and original metadata side by side and keeps origin
 
   userEvent.click(screen.getByRole('tab', { name: 'Metadatan muokkaus ja lähetys' }));
   expect(screen.queryByRole('tab', { name: 'Alkuperäinen metadata' })).not.toBeInTheDocument();
-  const formColumn = screen.getByLabelText('Kappaleen nimi').closest('.col-xl-4');
-  const mappedColumn = screen.getByRole('heading', { name: 'Muokattu metadata' }).closest('.col-xl-4');
-  const originalColumn = screen.getByRole('heading', { name: 'Alkuperäinen metadata' }).closest('.col-xl-4');
+  const formColumn = required(screen.getByLabelText('Kappaleen nimi').closest('.col-xl-4'));
+  const mappedColumn = required(screen.getByRole('heading', { name: 'Muokattu metadata' }).closest('.col-xl-4'));
+  const originalColumn = required(screen.getByRole('heading', { name: 'Alkuperäinen metadata' }).closest('.col-xl-4'));
   expect(formColumn).toHaveClass('col-12');
   expect(mappedColumn).toHaveClass('metadata-panel-sticky');
   expect(originalColumn).toHaveClass('metadata-panel-sticky');
@@ -95,14 +100,14 @@ test('shows editable, mapped and original metadata side by side and keeps origin
   expect(new Set([formColumn, mappedColumn, originalColumn]).size).toBe(3);
   expect(formColumn.parentElement).toBe(mappedColumn.parentElement);
   expect(formColumn.parentElement).toBe(originalColumn.parentElement);
-  const mappedSection = mappedColumn.querySelector('section');
-  const originalSection = originalColumn.querySelector('section');
+  const mappedSection = required(mappedColumn.querySelector('section'));
+  const originalSection = required(originalColumn.querySelector('section'));
   expect(mappedSection.className).toBe(originalSection.className);
   expect(originalSection).not.toHaveClass('card', 'card-body', 'metadata-card');
-  expect(mappedSection.querySelector('h2').className).toBe(originalSection.querySelector('h2').className);
-  expect(mappedSection.querySelector('.json-content').className)
-    .toBe(originalSection.querySelector('.json-content').className);
-  expect(mappedSection.querySelector('pre').className).toBe(originalSection.querySelector('pre').className);
+  expect(required(mappedSection.querySelector('h2')).className).toBe(required(originalSection.querySelector('h2')).className);
+  expect(required(mappedSection.querySelector('.json-content')).className)
+    .toBe(required(originalSection.querySelector('.json-content')).className);
+  expect(required(mappedSection.querySelector('pre')).className).toBe(required(originalSection.querySelector('pre')).className);
 
   fireEvent.change(screen.getByLabelText('Kappaleen nimi'), { target: { value: 'Edited title' } });
   expect(mappedColumn).toHaveTextContent('"title": "Edited title"');
@@ -150,7 +155,7 @@ test('shows editable, mapped and original metadata side by side and keeps origin
 });
 
 test('notifies when the audio file has no iTunes metadata markers', async () => {
-  parseBlob
+  mockParseBlob
     .mockResolvedValueOnce({
       common: { title: 'Previous track' },
       native: { mp4: [{ id: 'cnID', value: 12345 }] }
@@ -182,7 +187,7 @@ test('notifies when the audio file has no iTunes metadata markers', async () => 
 });
 
 test('does not notify when the audio file has iTunes metadata markers', async () => {
-  parseBlob.mockResolvedValue({
+  mockParseBlob.mockResolvedValue({
     common: { title: 'Test' },
     native: { mp4: [{ id: 'cnID', value: 12345 }] }
   });
@@ -200,7 +205,7 @@ test('does not notify when the audio file has iTunes metadata markers', async ()
 
 test('sends the edited metadata to the backend and reports success', async () => {
   global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 201 });
-  parseBlob.mockResolvedValue({
+  mockParseBlob.mockResolvedValue({
     common: { title: 'Original title' },
     native: { mp4: [{ id: 'cnID', value: 12345 }] }
   });
@@ -225,7 +230,7 @@ test('sends the edited metadata to the backend and reports success', async () =>
 
 test('clarifies that metadata is only logged when no upstream is configured', async () => {
   global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 202 });
-  parseBlob.mockResolvedValue({
+  mockParseBlob.mockResolvedValue({
     common: { title: 'Test' },
     native: { mp4: [{ id: 'cnID', value: 12345 }] }
   });
@@ -246,7 +251,7 @@ test('clarifies that metadata is only logged when no upstream is configured', as
 
 test('reports backend errors when sending metadata fails', async () => {
   global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 502 });
-  parseBlob.mockResolvedValue({
+  mockParseBlob.mockResolvedValue({
     common: { title: 'Test' },
     native: { mp4: [{ id: 'cnID', value: 12345 }] }
   });
@@ -266,7 +271,7 @@ test('reports backend errors when sending metadata fails', async () => {
 });
 
 test('notifies the user when metadata cannot be read', async () => {
-  parseBlob.mockRejectedValue(new Error('Invalid audio file'));
+  mockParseBlob.mockRejectedValue(new Error('Invalid audio file'));
   renderApp();
 
   userEvent.upload(
@@ -280,7 +285,7 @@ test('notifies the user when metadata cannot be read', async () => {
 });
 
 test('preserves summary source priorities and hides image bytes in the original JSON', async () => {
-  parseBlob.mockResolvedValue(addItunesMarker({
+  mockParseBlob.mockResolvedValue(addItunesMarker({
     common: {
       title: '  Source title  ',
       artists: ['Artist One', 'Artist Two'],
@@ -315,8 +320,8 @@ test('preserves summary source priorities and hides image bytes in the original 
 });
 
 test('uses native fallbacks and clears old results while another file is being read', async () => {
-  let finishReading;
-  parseBlob
+  let finishReading: ((metadata: AudioMetadata) => void) | undefined;
+  mockParseBlob
     .mockResolvedValueOnce(addItunesMarker({
       common: { copyright: '© 2010 Common copyright' },
       native: { mp4: [
@@ -346,18 +351,18 @@ test('uses native fallbacks and clears old results while another file is being r
   await waitFor(() => expect(parseBlob).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   expect(screen.queryByText('Native label')).not.toBeInTheDocument();
-  finishReading(addItunesMarker({ common: {} }));
+  required(finishReading)(addItunesMarker({ common: {} }));
   expect(await screen.findByText('Tuntematon vuosi')).toBeInTheDocument();
   expect(screen.getByText('Tuntematon levymerkki')).toBeInTheDocument();
   expect(screen.getByText('Tuntematon ISRC')).toBeInTheDocument();
 });
 
 test('disables sending until a pending request completes and allows retry after a network error', async () => {
-  let rejectSending;
+  let rejectSending: ((error: Error) => void) | undefined;
   global.fetch = jest.fn()
     .mockImplementationOnce(() => new Promise((resolve, reject) => { rejectSending = reject; }))
     .mockResolvedValueOnce({ ok: true, status: 201 });
-  parseBlob.mockResolvedValue(addItunesMarker({ common: { title: 'Test' } }));
+  mockParseBlob.mockResolvedValue(addItunesMarker({ common: { title: 'Test' } }));
   const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
   try {
     renderApp();
@@ -371,7 +376,7 @@ test('disables sending until a pending request completes and allows retry after 
     userEvent.click(screen.getByRole('button', { name: 'Lähetetään...' }));
     expect(global.fetch).toHaveBeenCalledTimes(1);
 
-    rejectSending(new Error('Network unavailable'));
+    required(rejectSending)(new Error('Network unavailable'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Network unavailable');
     expect(screen.getByRole('button', { name: 'Lähetä' })).toBeEnabled();
     expect(consoleError).toHaveBeenCalledWith('Error sending metadata:', expect.any(Error));

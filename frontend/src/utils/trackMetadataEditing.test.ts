@@ -1,6 +1,6 @@
 import { getValue, hasTrackNumber, updateMetadataField } from "./trackMetadataEditing";
 
-function createMetadata(trackNumber = 3) {
+function createMetadata(trackNumber: number | string = 3) {
     return {
         tracks: [{
             title: "Original",
@@ -18,7 +18,7 @@ function createMetadata(trackNumber = 3) {
     };
 }
 
-function deepFreeze(value) {
+function deepFreeze<T extends object>(value: T): T {
     Object.values(value).forEach((child) => {
         if (child && typeof child === "object") deepFreeze(child);
     });

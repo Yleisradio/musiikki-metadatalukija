@@ -1,5 +1,6 @@
 import { getAlbumArt, getSummaryData, serializeMetadata } from "./audioMetadata";
 import { mapItunesMetadataToTrack } from "./metadataMappers/itunes";
+import { required } from "../testUtils/assertions";
 
 test("provides the existing defaults for missing summary metadata", () => {
     expect(getSummaryData({}, 0)).toEqual({
@@ -112,7 +113,7 @@ test("uses only the first picture and leaves the parsed bytes unchanged", () => 
     ] } };
     expect(getAlbumArt(metadata)).toBe("data:image/png;base64,QUJD");
     const serialized = serializeMetadata(metadata);
-    expect(serialized.common.picture[0].data)
+    expect(required(required(serialized.common).picture)[0].data)
         .toBe("Image binary data is very long so it is hidden for convenience");
     expect(metadata.common.picture[0].data).toBe(bytes);
     expect(Array.from(bytes)).toEqual([65, 66, 67]);
@@ -123,6 +124,6 @@ test("serializes a detached copy without altering other JSON values", () => {
     const original = { common: { title: " Original " }, native: { mp4: [] } };
     const serialized = serializeMetadata(original);
     expect(serialized).toEqual(original);
-    serialized.common.title = "Edited";
+    required(serialized.common).title = "Edited";
     expect(original.common.title).toBe(" Original ");
 });

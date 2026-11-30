@@ -1,13 +1,20 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import MetadataView from './MetadataView';
-import { mapMetadataToTrack } from '../utils/trackMetadata';
+import MetadataView from '../testUtils/TestMetadataView';
+import { mapRecognizedMetadata as mapMetadataToTrack } from '../testUtils/metadataFixtures';
 import { addItunesMarker } from '../testUtils/metadataFixtures';
+import { TrackMetadata } from '../types';
+import { required } from '../testUtils/assertions';
+
+const authorName = (index: number) =>
+  required(document.querySelector<HTMLInputElement>(`#metadata-author-name-${index}`));
+const authorRole = (index: number) =>
+  required(document.querySelector<HTMLSelectElement>(`#metadata-author-role-${index}`));
 
 test('allows adding an author when the author list is missing', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({}));
-  delete trackMetadata.tracks[0].artists_publishing_ownerships;
+  Reflect.deleteProperty(trackMetadata.tracks[0], 'artists_publishing_ownerships');
 
   render(<MetadataView trackMetadata={trackMetadata} onTrackMetadataChange={onTrackMetadataChange} />);
   userEvent.click(screen.getByRole('button', { name: '+ Lisää tekijä' }));
@@ -18,7 +25,7 @@ test('allows adding an author when the author list is missing', () => {
 });
 
 test('parses multiple composers and lets the user add and edit authors', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({
     common: { composer: ['Stefan Burnett, Zach Hill & Andy Morin'] }
   }));
@@ -31,15 +38,15 @@ test('parses multiple composers and lets the user add and edit authors', () => {
 
   expect(screen.getByRole('heading', { name: 'Tekijät' })).toBeInTheDocument();
   expect([0, 1, 2].map((index) =>
-    document.getElementById(`metadata-author-name-${index}`).value
+    authorName(index).value
   ))
     .toEqual(['Stefan Burnett', 'Zach Hill', 'Andy Morin']);
-  expect(screen.getByRole('heading', { name: 'Tekijät' }).parentElement.parentElement)
+  expect(required(screen.getByRole('heading', { name: 'Tekijät' }).parentElement).parentElement)
     .toHaveClass('border-top');
   expect(document.getElementById('metadata-author-role-0')).toHaveValue('author');
-  expect(document.getElementById('metadata-author-role-0').querySelectorAll('option'))
+  expect(authorRole(0).querySelectorAll('option'))
     .toHaveLength(4);
-  expect(Array.from(document.getElementById('metadata-author-role-0').options).map(({ text }) => text))
+  expect(Array.from(authorRole(0).options).map(({ text }) => text))
     .toEqual(['Sanoittaja', 'Säveltäjä', 'Sovittaja', 'Tekijä']);
 
   userEvent.click(screen.getByRole('button', { name: '+ Lisää tekijä' }));
@@ -51,7 +58,7 @@ test('parses multiple composers and lets the user add and edit authors', () => {
   );
   expect(document.getElementById('metadata-author-name-3')).toHaveValue('');
   expect(document.getElementById('metadata-author-role-3')).toHaveValue('author');
-  fireEvent.change(document.getElementById('metadata-author-name-3'), {
+  fireEvent.change(authorName(3), {
     target: { value: 'New Writer' }
   });
   rerender(
@@ -60,7 +67,7 @@ test('parses multiple composers and lets the user add and edit authors', () => {
       onTrackMetadataChange={onTrackMetadataChange}
     />
   );
-  fireEvent.change(document.getElementById('metadata-author-role-3'), {
+  fireEvent.change(authorRole(3), {
     target: { value: 'composer' }
   });
   const updatedAuthors = onTrackMetadataChange.mock.lastCall[0].tracks[0].artists_publishing_ownerships;
@@ -72,7 +79,7 @@ test('parses multiple composers and lets the user add and edit authors', () => {
 });
 
 test('removes the selected author and role pair', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({
     common: { composer: ['First Writer', 'Second Writer', 'Third Writer'] }
   }));
@@ -102,14 +109,14 @@ test('removes the selected author and role pair', () => {
 });
 
 test('stores author role codes while displaying Finnish labels', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({
     common: { composer: ['Writer'] }
   }));
   const { rerender } = render(
     <MetadataView trackMetadata={trackMetadata} onTrackMetadataChange={onTrackMetadataChange} />
   );
-  const role = screen.getByLabelText('Rooli');
+  const role = screen.getByLabelText<HTMLSelectElement>('Rooli');
 
   for (const [label, value] of [
     ['Sanoittaja', 'lyricist'],

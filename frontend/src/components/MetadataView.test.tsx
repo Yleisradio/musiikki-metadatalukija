@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import MetadataView from './MetadataView';
-import { mapMetadataToTrack } from '../utils/trackMetadata';
+import MetadataView from '../testUtils/TestMetadataView';
+import { mapRecognizedMetadata as mapMetadataToTrack } from '../testUtils/metadataFixtures';
 import { addItunesMarker } from '../testUtils/metadataFixtures';
+import { TrackMetadata } from '../types';
+import { required } from '../testUtils/assertions';
 
 test('renders mapped metadata in the editable form and JSON panel', () => {
   const metadata = {
@@ -33,7 +35,7 @@ test('renders mapped metadata in the editable form and JSON panel', () => {
   expect(container.querySelector('#metadata-author-name-0'))
     .toHaveValue('Songwriter');
   expect(screen.getByLabelText('Rooli')).toHaveValue('author');
-  expect(screen.getByLabelText('Rooli').selectedOptions[0]).toHaveTextContent('Tekijä');
+  expect(screen.getByLabelText<HTMLSelectElement>('Rooli').selectedOptions[0]).toHaveTextContent('Tekijä');
   expect(screen.getByLabelText('Levy-yhtiö')).toHaveValue('Test Label');
   expect(screen.getByLabelText('Kataloginumero')).toHaveValue('Ei kataloginumeroa');
   expect(screen.getByLabelText('Kartuntatunnus (albumi)')).toHaveValue('');
@@ -46,7 +48,7 @@ test('renders mapped metadata in the editable form and JSON panel', () => {
 });
 
 test('keeps the album title non-empty while editing', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({ common: {} }));
   const { rerender } = render(
     <MetadataView
@@ -79,7 +81,7 @@ test('keeps the album title non-empty while editing', () => {
 });
 
 test('highlights ISRC values that are neither empty nor 12 characters long', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({
     common: { isrc: 'US1234567890' }
   }));
@@ -142,7 +144,7 @@ test('highlights ISRC values that are neither empty nor 12 characters long', () 
 });
 
 test('edits mapped track fields through the form', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({ common: { title: 'Original' } }));
   const { rerender, container } = render(
     <MetadataView trackMetadata={trackMetadata} onTrackMetadataChange={onTrackMetadataChange} />
@@ -169,7 +171,7 @@ test('edits mapped track fields through the form', () => {
 });
 
 test('updates the artist name on both track and album', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({ common: { artists: ['Original artist'] } }));
   render(
     <MetadataView trackMetadata={trackMetadata} onTrackMetadataChange={onTrackMetadataChange} />
@@ -208,7 +210,7 @@ test('renders Fennica enabled and Yle Master disabled at the end of the form on 
 });
 
 test('updates Fennica on both track and album when toggled', () => {
-  const onTrackMetadataChange = jest.fn();
+  const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({ common: {} }));
   const { rerender, container } = render(
     <MetadataView trackMetadata={trackMetadata} onTrackMetadataChange={onTrackMetadataChange} />
@@ -262,13 +264,14 @@ test('toggles the metadata form independently of the metadata panels', () => {
 test('uses full-width fields at the one-third desktop layout and restores the wider layout when toggled', () => {
   const trackMetadata = mapMetadataToTrack(addItunesMarker({ common: {} }));
   render(<MetadataView trackMetadata={trackMetadata} originalMetadata={{}} onTrackMetadataChange={jest.fn()} />);
-  const fields = screen.getByLabelText('Kappaleen nimi').closest('form').querySelectorAll('input:not([type="checkbox"])');
+  const fields = required(screen.getByLabelText('Kappaleen nimi').closest('form'))
+    .querySelectorAll('input:not([type="checkbox"])');
   const editedToggle = screen.getByRole('button', { name: 'Muokattu metadata' });
   const originalToggle = screen.getByRole('button', { name: 'Alkuperäinen metadata' });
   const checkboxes = [screen.getByLabelText('Fennica'), screen.getByLabelText('Yle Master')];
-  const fieldContainer = (field) => field.parentElement;
+  const fieldContainer = (field: Element) => required(field.parentElement);
 
-  for (const field of fields) {
+  for (const field of Array.from(fields)) {
     expect(fieldContainer(field)).toHaveClass('col-12');
     expect(fieldContainer(field).classList.contains('col-xl-12') ||
       !fieldContainer(field).classList.contains('col-md-6')).toBe(true);
@@ -308,23 +311,23 @@ test('highlights focused fields in edited and original metadata where their sour
       onTrackMetadataChange={jest.fn()}
     />
   );
-  const getHighlightedPaths = (headingId) => {
-    const section = document.getElementById(headingId).parentElement;
-    return Array.from(section.querySelectorAll('.json-line-highlight'))
-      .map((line) => JSON.parse(line.dataset.jsonPath));
+  const getHighlightedPaths = (headingId: string) => {
+    const section = required(required(document.getElementById(headingId)).parentElement);
+    return Array.from(section.querySelectorAll<HTMLElement>('.json-line-highlight'))
+      .map((line) => JSON.parse(required(line.dataset.jsonPath)));
   };
 
   fireEvent.focus(screen.getByLabelText('Kappaleen nimi'));
   expect(getHighlightedPaths('edited-metadata-heading')).toContainEqual(['tracks', 0, 'title']);
   expect(getHighlightedPaths('original-metadata-heading')).toContainEqual(['common', 'title']);
 
-  fireEvent.focus(document.getElementById('metadata-author-name-1'));
+  fireEvent.focus(required(document.getElementById('metadata-author-name-1')));
   expect(getHighlightedPaths('edited-metadata-heading'))
     .toContainEqual(['tracks', 0, 'artists_publishing_ownerships', 1, 'artist', 'full_name']);
   expect(getHighlightedPaths('original-metadata-heading'))
     .toContainEqual(['common', 'composer']);
 
-  fireEvent.focus(document.getElementById('metadata-author-role-1'));
+  fireEvent.focus(required(document.getElementById('metadata-author-role-1')));
   expect(getHighlightedPaths('edited-metadata-heading'))
     .toContainEqual(['tracks', 0, 'artists_publishing_ownerships', 1, 'rights_type', 'key']);
   expect(getHighlightedPaths('original-metadata-heading')).toHaveLength(0);
@@ -343,9 +346,9 @@ test('highlights metadata paths when a disabled field is clicked', () => {
   const disabledField = screen.getByRole('button', { name: 'Yle Master (disabloitu)' });
 
   fireEvent.click(disabledField);
-  const editedSection = document.getElementById('edited-metadata-heading').parentElement;
-  expect(Array.from(editedSection.querySelectorAll('.json-line-highlight'))
-    .map((line) => JSON.parse(line.dataset.jsonPath)))
+  const editedSection = required(required(document.getElementById('edited-metadata-heading')).parentElement);
+  expect(Array.from(editedSection.querySelectorAll<HTMLElement>('.json-line-highlight'))
+    .map((line) => JSON.parse(required(line.dataset.jsonPath))))
     .toEqual([
       ['tracks', 0, 'custom', 'yle_master'],
       ['tracks', 0, 'album', 'custom', 'yle_master']
