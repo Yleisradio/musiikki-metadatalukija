@@ -1,12 +1,13 @@
-import { useCallback, useState } from "react";
+import { SetStateAction, useCallback, useState } from "react";
 import { useNotification } from "../components/Notifications";
 import { readAudioMetadata } from "../services/readAudioMetadata";
+import { MetadataResult, TrackMetadata } from "../types";
 
 export function useMetadataReader() {
     const notify = useNotification();
-    const [state, setState] = useState({ fileName: "", metadata: null });
+    const [state, setState] = useState<{ fileName: string; metadata: MetadataResult | null }>({ fileName: "", metadata: null });
 
-    const handleFileUpload = useCallback(async (file) => {
+    const handleFileUpload = useCallback(async (file: File | null) => {
         if (!file) return;
 
         setState({ fileName: file.name, metadata: null });
@@ -23,16 +24,19 @@ export function useMetadataReader() {
         }
     }, [notify]);
 
-    const setTrackMetadata = useCallback((nextMetadata) => {
-        setState((current) => ({
-            ...current,
-            metadata: {
-                ...current.metadata,
-                trackMetadata: typeof nextMetadata === "function"
-                    ? nextMetadata(current.metadata.trackMetadata)
-                    : nextMetadata
-            }
-        }));
+    const setTrackMetadata = useCallback((nextMetadata: SetStateAction<TrackMetadata>) => {
+        setState((current) => {
+            if (!current.metadata) throw new Error("Cannot edit metadata before a file has been read");
+            return {
+                ...current,
+                metadata: {
+                    ...current.metadata,
+                    trackMetadata: typeof nextMetadata === "function"
+                        ? nextMetadata(current.metadata.trackMetadata)
+                        : nextMetadata
+                }
+            };
+        });
     }, []);
 
     return { ...state, handleFileUpload, setTrackMetadata };

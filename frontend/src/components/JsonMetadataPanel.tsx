@@ -1,13 +1,14 @@
 import { useEffect, useRef } from "react";
+import { MetadataPath } from "../types";
 
-function isHighlighted(path, highlightedPaths = []) {
+function isHighlighted(path: MetadataPath, highlightedPaths: MetadataPath[] = []) {
     return highlightedPaths.some((highlightedPath) =>
         highlightedPath.length <= path.length
         && highlightedPath.every((part, index) => path[index] === part)
     );
 }
 
-function renderJsonLines(value, path, depth, highlightedPaths, prefix = "", isLast = true) {
+function renderJsonLines(value: unknown, path: MetadataPath, depth: number, highlightedPaths: MetadataPath[], prefix = "", isLast = true): React.JSX.Element[] {
     const indent = "  ".repeat(depth);
     const comma = isLast ? "" : ",";
     const isArray = Array.isArray(value);
@@ -63,14 +64,19 @@ function renderJsonLines(value, path, depth, highlightedPaths, prefix = "", isLa
     return lines;
 }
 
-function JsonMetadataPanel({ title, data, headingId, highlightedPaths = [] }) {
-    const contentRef = useRef(null);
+function JsonMetadataPanel({ title, data, headingId, highlightedPaths = [] }: {
+    title: string;
+    data: unknown;
+    headingId: string;
+    highlightedPaths?: MetadataPath[];
+}) {
+    const contentRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (!highlightedPaths.length || !contentRef.current) return;
 
-        const target = Array.from(contentRef.current.querySelectorAll("[data-json-path]"))
-            .find((line) => isHighlighted(JSON.parse(line.dataset.jsonPath), highlightedPaths));
+        const target = Array.from(contentRef.current.querySelectorAll<HTMLElement>("[data-json-path]"))
+            .find((line) => line.dataset.jsonPath && isHighlighted(JSON.parse(line.dataset.jsonPath), highlightedPaths));
         if (!target) return;
 
         const container = contentRef.current;

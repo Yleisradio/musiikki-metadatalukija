@@ -3,14 +3,14 @@ import "./App.css";
 import FileUpload from "./components/FileUpload";
 import MainMetadataView from "./components/MainMetadataView";
 import MetadataView from "./components/MetadataView";
-import MetadataTabs from "./components/MetadataTabs";
+import MetadataTabs, { MetadataTab } from "./components/MetadataTabs";
 import { useNotification } from "./components/Notifications";
 import { useMetadataReader } from "./hooks/useMetadataReader";
 import { useSendMetadata } from "./hooks/useSendMetadata";
 
 function App() {
     const notify = useNotification();
-    const [activeTab, setActiveTab] = useState("main");
+    const [activeTab, setActiveTab] = useState<MetadataTab>("main");
     const { fileName, metadata, handleFileUpload, setTrackMetadata } = useMetadataReader();
     const { isSending, handleSendMetadata } = useSendMetadata(metadata?.trackMetadata);
 

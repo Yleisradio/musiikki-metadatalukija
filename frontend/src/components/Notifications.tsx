@@ -1,8 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { ReactNode } from "react";
 
-const NotificationContext = createContext(null);
+type NotificationVariant = "info" | "success" | "danger";
+type Notify = (message: string, variant?: NotificationVariant) => void;
+interface Notification {
+    id: number;
+    message: string;
+    variant: NotificationVariant;
+}
 
-function NotificationToast({ notification, onDismiss }) {
+const NotificationContext = createContext<Notify | null>(null);
+
+function NotificationToast({ notification, onDismiss }: {
+    notification: Notification;
+    onDismiss: (id: number) => void;
+}) {
     useEffect(() => {
         const timeout = window.setTimeout(() => onDismiss(notification.id), 5000);
         return () => window.clearTimeout(timeout);
@@ -28,16 +40,16 @@ function NotificationToast({ notification, onDismiss }) {
     );
 }
 
-export function NotificationProvider({ children }) {
-    const [notifications, setNotifications] = useState([]);
+export function NotificationProvider({ children }: { children: ReactNode }) {
+    const [notifications, setNotifications] = useState<Notification[]>([]);
     const nextId = useRef(0);
 
-    const notify = useCallback((message, variant = "info") => {
+    const notify = useCallback<Notify>((message, variant = "info") => {
         const id = nextId.current++;
         setNotifications((current) => [...current, { id, message, variant }]);
     }, []);
 
-    const dismiss = useCallback((id) => {
+    const dismiss = useCallback((id: number) => {
         setNotifications((current) => current.filter((notification) => notification.id !== id));
     }, []);
 

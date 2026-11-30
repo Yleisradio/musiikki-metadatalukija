@@ -1,6 +1,10 @@
-import { useDropzone } from "react-dropzone";
+import { FileRejection, useDropzone } from "react-dropzone";
 
-function FileUpload({ fileName, onFileSelected, onFileRejected }) {
+function FileUpload({ fileName, onFileSelected, onFileRejected }: {
+    fileName: string;
+    onFileSelected: (file: File) => void;
+    onFileRejected?: (rejections: FileRejection[]) => void;
+}) {
     const { getRootProps, getInputProps, isDragActive } = useDropzone({
         onDrop: (acceptedFiles, fileRejections) => {
             if (acceptedFiles.length > 0) onFileSelected(acceptedFiles[0]);

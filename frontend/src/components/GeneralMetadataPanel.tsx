@@ -1,7 +1,8 @@
 import { capitalizeFirstLetter } from "../utils/metadata";
 import RelationList from "./RelationList";
+import { SummaryData } from "../types";
 
-function GeneralMetadataPanel({ data }) {
+function GeneralMetadataPanel({ data }: { data: SummaryData }) {
     const performers = data.performers
         ? data.performers.split(/,|&/).map((name) => name.trim()).filter(Boolean)
         : [];

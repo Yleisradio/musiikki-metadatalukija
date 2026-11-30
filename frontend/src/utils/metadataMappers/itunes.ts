@@ -1,20 +1,21 @@
 import { cleanText } from "../metadata";
 import { DEFAULT_AUTHOR_ROLE } from "../authorRoles";
+import { AudioMetadata, TrackMetadata } from "../../types";
 
-function asStringArray(value) {
+function asStringArray(value: unknown): string[] {
     const values = Array.isArray(value) ? value : [value];
     return values
-        .filter((item) => typeof item === "string")
+        .filter((item): item is string => typeof item === "string")
         .map(cleanText)
         .filter(Boolean);
 }
 
-function splitComposerNames(value) {
+function splitComposerNames(value: unknown) {
     return asStringArray(value)
         .flatMap((composer) => composer.split(/,|&/).map(cleanText).filter(Boolean));
 }
 
-function getNativeIsrc(metadata) {
+function getNativeIsrc(metadata: AudioMetadata) {
     for (const tags of Object.values(metadata?.native ?? {})) {
         for (const tag of tags) {
             const tagId = String(tag.id ?? "").toLowerCase();
@@ -24,14 +25,17 @@ function getNativeIsrc(metadata) {
             }
             if (tagId.includes("isrc") || tagId.includes("ufid")) {
                 if (typeof tag.value === "string") return cleanText(tag.value);
-                if (typeof tag.value?.identifier === "string") return cleanText(tag.value.identifier);
+                if (tag.value && typeof tag.value === "object" && "identifier" in tag.value) {
+                    const identifier = (tag.value as { identifier: unknown }).identifier;
+                    if (typeof identifier === "string") return cleanText(identifier);
+                }
             }
         }
     }
     return "";
 }
 
-export function getItunesComposerNames(metadata) {
+export function getItunesComposerNames(metadata: AudioMetadata) {
     const composerValues = splitComposerNames(metadata?.common?.composer);
     if (composerValues.length) return composerValues;
 
@@ -45,7 +49,7 @@ export function getItunesComposerNames(metadata) {
     return [];
 }
 
-function getLabel(metadata) {
+function getLabel(metadata: AudioMetadata) {
     const commonLabel = cleanText(metadata?.common?.label);
     if (commonLabel) return commonLabel;
 
@@ -60,7 +64,7 @@ function getLabel(metadata) {
     return "";
 }
 
-function getTrackNumber(value) {
+function getTrackNumber(value: { no?: number | string | null } | undefined): number | "" {
     const trackNumber = value?.no;
     if (typeof trackNumber === "number") return trackNumber;
     if (typeof trackNumber === "string" && trackNumber.trim() !== "") {
@@ -70,7 +74,7 @@ function getTrackNumber(value) {
     return "";
 }
 
-export function canMapItunesMetadata(metadata) {
+export function canMapItunesMetadata(metadata: AudioMetadata) {
     return Object.values(metadata?.native ?? {}).some((tags) =>
         tags.some(({ id = "" }) =>
             /com\.apple\.itunes/i.test(id) || /^(cnid|plid)$/i.test(id)
@@ -78,7 +82,7 @@ export function canMapItunesMetadata(metadata) {
     );
 }
 
-export function mapItunesMetadataToTrack(metadata) {
+export function mapItunesMetadataToTrack(metadata: AudioMetadata): TrackMetadata {
     const common = metadata?.common ?? {};
     const artists = asStringArray(common.artists?.length ? common.artists : common.artist);
     const composers = getItunesComposerNames(metadata);

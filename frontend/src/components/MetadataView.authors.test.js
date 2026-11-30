@@ -4,6 +4,19 @@ import MetadataView from './MetadataView';
 import { mapMetadataToTrack } from '../utils/trackMetadata';
 import { addItunesMarker } from '../testUtils/metadataFixtures';
 
+test('allows adding an author when the author list is missing', () => {
+  const onTrackMetadataChange = jest.fn();
+  const trackMetadata = mapMetadataToTrack(addItunesMarker({}));
+  delete trackMetadata.tracks[0].artists_publishing_ownerships;
+
+  render(<MetadataView trackMetadata={trackMetadata} onTrackMetadataChange={onTrackMetadataChange} />);
+  userEvent.click(screen.getByRole('button', { name: '+ Lisää tekijä' }));
+
+  expect(onTrackMetadataChange.mock.lastCall[0].tracks[0].artists_publishing_ownerships).toEqual([
+    { artist: { full_name: '' }, rights_type: { key: 'author' } }
+  ]);
+});
+
 test('parses multiple composers and lets the user add and edit authors', () => {
   const onTrackMetadataChange = jest.fn();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({

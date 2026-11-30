@@ -1,4 +1,4 @@
-function AlbumArt({ imageUrl }) {
+function AlbumArt({ imageUrl }: { imageUrl: string | null }) {
     if (!imageUrl) return null;
 
     return (

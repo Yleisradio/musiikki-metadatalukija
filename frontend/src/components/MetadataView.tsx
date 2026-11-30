@@ -2,8 +2,25 @@ import { useState } from "react";
 import JsonMetadataPanel from "./JsonMetadataPanel";
 import { authorRoles, DEFAULT_AUTHOR_ROLE } from "../utils/authorRoles";
 import { getValue, hasTrackNumber, updateMetadataField } from "../utils/trackMetadataEditing";
+import { AudioMetadata, MetadataPath, TrackMetadata } from "../types";
 
-function getNativeTagValuePath(metadata, matchesTag) {
+type SourcePath = MetadataPath | ((metadata: AudioMetadata) => MetadataPath | null);
+interface Field {
+    label: string;
+    path: MetadataPath;
+    mirrorPath?: MetadataPath;
+    type?: "number" | "checkbox";
+    disabled?: boolean;
+    disabledWithTrackNumber?: boolean;
+    updateTrackCatalogNumber?: boolean;
+    emptyValueFallback?: string;
+    validLengths?: number[];
+    validationMessage?: string;
+    columnClass?: string;
+    sourcePath?: SourcePath;
+}
+
+function getNativeTagValuePath(metadata: AudioMetadata, matchesTag: (id: string) => boolean): MetadataPath | null {
     for (const [format, tags] of Object.entries(metadata?.native ?? {})) {
         const index = tags.findIndex((tag) => matchesTag(String(tag.id ?? "").toLowerCase()));
         if (index !== -1) return ["native", format, index, "value"];
@@ -11,7 +28,7 @@ function getNativeTagValuePath(metadata, matchesTag) {
     return null;
 }
 
-function hasSourceValue(value) {
+function hasSourceValue(value: unknown) {
     if (value == null) return false;
     if (typeof value === "string") return value.trim() !== "";
     if (Array.isArray(value)) {
@@ -22,29 +39,29 @@ function hasSourceValue(value) {
     return true;
 }
 
-function getComposerSourcePath(metadata) {
+function getComposerSourcePath(metadata: AudioMetadata): MetadataPath | null {
     if (hasSourceValue(metadata?.common?.composer)) return ["common", "composer"];
     return getNativeTagValuePath(metadata, (id) => id === "©wrt");
 }
 
-function resolveSourcePath(metadata, sourcePath) {
+function resolveSourcePath(metadata: AudioMetadata, sourcePath?: SourcePath | null): MetadataPath | null {
     if (!sourcePath) return null;
     if (typeof sourcePath === "function") return sourcePath(metadata);
     return hasSourceValue(getValue(metadata, sourcePath)) ? sourcePath : null;
 }
 
-function getNativeIsrcPath(metadata) {
+function getNativeIsrcPath(metadata: AudioMetadata): MetadataPath | null {
     return getNativeTagValuePath(metadata, (id) =>
         id === "xid " || id.includes("isrc") || id.includes("ufid")
     );
 }
 
-function getLabelSourcePath(metadata) {
+function getLabelSourcePath(metadata: AudioMetadata): MetadataPath | null {
     if (hasSourceValue(metadata?.common?.label)) return ["common", "label"];
     return getNativeTagValuePath(metadata, (id) => id === "cprt");
 }
 
-const fields = [
+const fields: Field[] = [
     {
         label: "Kartuntatunnus (albumi)",
         path: ["album", "custom", "CustomID"],
@@ -109,22 +126,29 @@ const newAuthor = {
     rights_type: { key: DEFAULT_AUTHOR_ROLE }
 };
 
-function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, onSend, isSending }) {
+function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, onSend, isSending }: {
+    trackMetadata: TrackMetadata;
+    originalMetadata: AudioMetadata;
+    onTrackMetadataChange: (metadata: TrackMetadata) => void;
+    onSend?: () => void;
+    isSending: boolean;
+}) {
     const [showForm, setShowForm] = useState(true);
     const [showEdited, setShowEdited] = useState(true);
     const [showOriginal, setShowOriginal] = useState(true);
-    const [highlightedPaths, setHighlightedPaths] = useState({ edited: [], original: [] });
+    const [highlightedPaths, setHighlightedPaths] = useState<{ edited: MetadataPath[]; original: MetadataPath[] }>({ edited: [], original: [] });
     const visiblePanels = Number(showForm) + Number(showEdited) + Number(showOriginal);
     const columnClass = `col-12 col-xl-${12 / Math.max(visiblePanels, 1)}`;
+    const authors = trackMetadata.tracks[0]?.artists_publishing_ownerships ?? [];
 
-    const handleFieldChange = (path, value, mirrorPath, updateTrackCatalogNumber) => {
+    const handleFieldChange = (path: MetadataPath, value: unknown, mirrorPath?: MetadataPath, updateTrackCatalogNumber?: boolean) => {
         onTrackMetadataChange(updateMetadataField(trackMetadata, path, value, {
             mirrorPath,
             updateTrackCatalogNumber
         }));
     };
 
-    const handleFieldFocus = (editedPaths, sourcePath) => {
+    const handleFieldFocus = (editedPaths: MetadataPath[], sourcePath?: SourcePath | null) => {
         const originalPath = resolveSourcePath(originalMetadata, sourcePath);
         setHighlightedPaths({
             edited: editedPaths,
@@ -145,18 +169,21 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
         validationMessage,
         columnClass: fieldColumnClass,
         sourcePath
-    }) => {
+    }: Field) => {
         const trackPath = ["tracks", 0, ...path];
         const mirrorTrackPath = mirrorPath
             ? ["tracks", 0, ...mirrorPath]
             : undefined;
         const id = `metadata-field-${trackPath.join("-")}`;
         const value = getValue(trackMetadata, trackPath);
+        if (value != null && typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+            throw new Error(`Invalid metadata field value at ${trackPath.join(".")}`);
+        }
         const trackNumber = getValue(trackMetadata, ["tracks", 0, "track_number"]);
         const isDisabled = disabled || (disabledWithTrackNumber && hasTrackNumber(trackNumber));
         const isValidLength = !validLengths || validLengths.includes(String(value ?? "").length);
         const focusField = () => handleFieldFocus(
-            [trackPath, mirrorTrackPath].filter(Boolean),
+            mirrorTrackPath ? [trackPath, mirrorTrackPath] : [trackPath],
             sourcePath
         );
 
@@ -198,7 +225,7 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
                         id={id}
                         className={`form-control${isValidLength ? "" : " border-warning bg-warning-subtle"}`}
                         type={type || "text"}
-                        value={value ?? ""}
+                        value={typeof value === "boolean" ? String(value) : value ?? ""}
                         disabled={isDisabled}
                         style={isDisabled ? { pointerEvents: "none" } : undefined}
                         aria-invalid={!isValidLength}
@@ -275,14 +302,14 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
                                     className="btn btn-sm btn-outline-primary"
                                     onClick={() => handleFieldChange(
                                         ["tracks", 0, "artists_publishing_ownerships"],
-                                        [...(getValue(trackMetadata, ["tracks", 0, "artists_publishing_ownerships"]) ?? []), newAuthor]
+                                        [...authors, newAuthor]
                                     )}
                                 >
                                     + Lisää tekijä
                                 </button>
                             </div>
                             <div className="row g-3">
-                                {(getValue(trackMetadata, ["tracks", 0, "artists_publishing_ownerships"]) ?? [])
+                                {authors
                                     .map((author, index) => {
                                         const namePath = [
                                             "tracks", 0, "artists_publishing_ownerships", index, "artist", "full_name"
@@ -304,7 +331,7 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
                                                             id={nameId}
                                                             className="form-control"
                                                             type="text"
-                                                            value={getValue(trackMetadata, namePath) ?? ""}
+                                                            value={author.artist?.full_name ?? ""}
                                                             onFocus={() => handleFieldFocus(
                                                                 [namePath],
                                                                 getComposerSourcePath
@@ -321,7 +348,7 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
                                                         <select
                                                             id={roleId}
                                                             className="form-select"
-                                                            value={getValue(trackMetadata, rolePath) || DEFAULT_AUTHOR_ROLE}
+                                                            value={author.rights_type?.key || DEFAULT_AUTHOR_ROLE}
                                                             onFocus={() => handleFieldFocus([rolePath], null)}
                                                             onChange={(event) =>
                                                                 handleFieldChange(rolePath, event.target.value)
@@ -339,9 +366,7 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
                                                             aria-label={`Poista tekijä ${index + 1}`}
                                                             onClick={() => handleFieldChange(
                                                                 ["tracks", 0, "artists_publishing_ownerships"],
-                                                                getValue(trackMetadata, [
-                                                                    "tracks", 0, "artists_publishing_ownerships"
-                                                                ]).filter((_, authorIndex) => authorIndex !== index)
+                                                                authors.filter((_, authorIndex) => authorIndex !== index)
                                                             )}
                                                         >
                                                             −

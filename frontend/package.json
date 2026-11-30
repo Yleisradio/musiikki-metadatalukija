@@ -21,10 +21,21 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
+    "prestart": "node scripts/restore-dependency-source-maps.cjs",
     "start": "react-scripts start",
+    "prebuild": "node scripts/restore-dependency-source-maps.cjs",
     "build": "react-scripts build",
     "test": "react-scripts test",
+    "typecheck": "tsc --noEmit",
+    "generate:dependency-source-maps": "node scripts/generate-dependency-source-maps.cjs",
     "eject": "react-scripts eject"
+  },
+  "devDependencies": {
+    "@jridgewell/sourcemap-codec": "1.5.0",
+    "@types/node": "^16.18.126",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^4.9.5"
   },
   "eslintConfig": {
     "extends": [

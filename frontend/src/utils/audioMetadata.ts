@@ -1,7 +1,9 @@
 import { cleanText } from "./metadata";
 import { getItunesComposerNames } from "./metadataMappers/itunes";
+import { IAudioMetadata } from "music-metadata-browser";
+import { AudioMetadata, SummaryData } from "../types";
 
-export function serializeMetadata(metadata) {
+export function serializeMetadata(metadata: IAudioMetadata): AudioMetadata {
     return JSON.parse(JSON.stringify(metadata, (key, value) => {
         if (key === "data" && typeof value === "object") {
             return "Image binary data is very long so it is hidden for convenience";
@@ -10,7 +12,7 @@ export function serializeMetadata(metadata) {
     }));
 }
 
-export function getAlbumArt(metadata) {
+export function getAlbumArt(metadata: IAudioMetadata) {
     const picture = metadata.common?.picture?.[0];
     if (!picture) return null;
 
@@ -20,14 +22,14 @@ export function getAlbumArt(metadata) {
     return `data:${picture.format};base64,${base64String}`;
 }
 
-export function getSummaryData(parsedMetadata, fileSizeBytes) {
+export function getSummaryData(parsedMetadata: AudioMetadata, fileSizeBytes: number): SummaryData {
     const title = cleanText(parsedMetadata.common?.title) || "Tuntematon otsikko";
     const performers =
         cleanText(parsedMetadata.common?.artists?.join(", ") || parsedMetadata.common?.artist) ||
         "Tuntematon esittäjä";
     const songwriters = getItunesComposerNames(parsedMetadata);
 
-    let year = parsedMetadata.common?.year;
+    let year: string | number | undefined = parsedMetadata.common?.year;
     if (!year && parsedMetadata.native) {
         for (const format in parsedMetadata.native) {
             for (const tag of parsedMetadata.native[format]) {
@@ -48,7 +50,7 @@ export function getSummaryData(parsedMetadata, fileSizeBytes) {
     }
     if (!year) year = "Tuntematon vuosi";
 
-    let isrc = parsedMetadata.common?.isrc || "";
+    let isrc: string | string[] = parsedMetadata.common?.isrc || "";
     if (!isrc && parsedMetadata.native) {
         for (const format in parsedMetadata.native) {
             for (const tag of parsedMetadata.native[format]) {
@@ -59,8 +61,9 @@ export function getSummaryData(parsedMetadata, fileSizeBytes) {
                 }
                 if (tagId.includes("isrc") || tagId.includes("ufid")) {
                     if (typeof tag.value === "string") isrc = tag.value;
-                    else if (typeof tag.value === "object" && tag.value.identifier) {
-                        isrc = tag.value.identifier;
+                    else if (tag.value && typeof tag.value === "object" && "identifier" in tag.value) {
+                        const identifier = (tag.value as { identifier: unknown }).identifier;
+                        if (typeof identifier === "string") isrc = identifier;
                     }
                 }
                 if (tag.id === "----:com.apple.iTunes:ISRC" && typeof tag.value === "string") {
@@ -73,11 +76,12 @@ export function getSummaryData(parsedMetadata, fileSizeBytes) {
 
     const album = cleanText(parsedMetadata.common?.album) || "Tuntematon albumi";
     const trackNumber = parsedMetadata.common?.track?.no?.toString() || "Tuntematon";
-    const genre = Array.isArray(parsedMetadata.common?.genre)
-        ? parsedMetadata.common.genre.join(", ")
-        : parsedMetadata.common?.genre || "Tuntematon genre";
+    const genreValue = parsedMetadata.common?.genre;
+    const genre = Array.isArray(genreValue)
+        ? genreValue.join(", ")
+        : genreValue || "Tuntematon genre";
 
-    let label = "";
+    let label: string | string[] = "";
     if (parsedMetadata.native) {
         for (const format in parsedMetadata.native) {
             for (const tag of parsedMetadata.native[format]) {

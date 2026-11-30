@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { useNotification } from "../components/Notifications";
+import { TrackMetadata } from "../types";
 
-export function useSendMetadata(trackMetadata) {
+export function useSendMetadata(trackMetadata: TrackMetadata | undefined) {
     const notify = useNotification();
     const [isSending, setIsSending] = useState(false);
 

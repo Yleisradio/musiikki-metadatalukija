@@ -1,4 +1,12 @@
-function RelationList({ items, members }) {
+interface Member {
+    name: string;
+    roles: string[];
+    original?: boolean;
+    begin?: string;
+    end?: string;
+}
+
+function RelationList({ items, members }: { items?: string[]; members?: Member[] }) {
     if ((!items || items.length === 0) && (!members || members.length === 0)) return null;
 
     return (
