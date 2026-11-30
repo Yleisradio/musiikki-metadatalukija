@@ -2,6 +2,9 @@
   "name": "metadata-composer",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "dependencies": {
     "@romanize/korean": "^0.1.1",
     "@testing-library/dom": "^10.4.0",
@@ -21,10 +24,22 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
+    "prestart": "node scripts/restore-dependency-source-maps.cjs",
     "start": "react-scripts start",
+    "prebuild": "node scripts/restore-dependency-source-maps.cjs",
     "build": "react-scripts build",
     "test": "react-scripts test",
+    "typecheck": "tsc --noEmit",
+    "generate:dependency-source-maps": "node scripts/generate-dependency-source-maps.cjs",
     "eject": "react-scripts eject"
+  },
+  "devDependencies": {
+    "@jridgewell/sourcemap-codec": "1.5.0",
+    "@types/jest": "^27.5.2",
+    "@types/node": "^16.18.126",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^4.9.5"
   },
   "eslintConfig": {
     "extends": [

@@ -19,23 +19,23 @@ Metatiedot on vain luettavissa. Ne kopioidaan tästä sovelluksesta ja liitetä�
 
 ## Projektirakenne
 
-- `frontend/` sisältää React-käyttöliittymän.
+- `frontend/` sisältää TypeScriptillä toteutetun React-käyttöliittymän.
 - `backend/` sisältää TypeScriptillä toteutetun Node.js-taustapalvelun.
 
-Frontendin `src/App.js` koostaa näkymät. Hakemiston `src/hooks/` hookit
+Frontendin `src/App.tsx` koostaa näkymät. Hakemiston `src/hooks/` hookit
 hallitsevat tiedostonlukemisen ja metadatan lähetyksen tilaa sekä ilmoituksia.
-`src/services/readAudioMetadata.js` lukee audiotiedoston ja valmistelee sen
+`src/services/readAudioMetadata.ts` lukee audiotiedoston ja valmistelee sen
 metadatan. Hakemiston `src/utils/` funktiot muodostavat yleistiedot,
 muuntavat metadatan lähetettävään rakenteeseen ja päivittävät lomakkeen dataa.
 Komponentti- ja yksikkötestit sijaitsevat testattavien moduulien vieressä;
-`src/App.test.js` kattaa sovelluksen työnkulut.
+`src/App.test.tsx` kattaa sovelluksen työnkulut.
 
 Backendissä `src/server.ts` alustaa ja käynnistää palvelimen, `src/routes.ts`
 määrittelee rajapinnat ja `src/errors.ts` käsittelee niiden virheet.
 
 Käyttöliittymä käyttää Bootstrap 5:n responsiivista ruudukkoa, kortteja,
 välilehtiä, painikkeita ja apuluokkia. Bootstrapin CSS tuodaan npm-paketista
-tiedostossa `frontend/src/index.js`; näkymien tila hallitaan Reactilla ilman
+tiedostossa `frontend/src/index.tsx`; näkymien tila hallitaan Reactilla ilman
 Bootstrapin JavaScript-lisäosia. Sovelluskohtaiset tyylit ovat tiedostossa
 `frontend/src/App.css`.
 
@@ -50,8 +50,33 @@ docker compose up --build
 Frontend avautuu osoitteessa http://localhost:3000. 
 frontendin `/api/`-pyynnöt välitetään backendille.
 
+Frontend käyttää Node.js 24 LTS:ää. Paikalliseen kehitykseen vaaditaan Node 24
+tai uudempi; version voi valita esimerkiksi `nvm use` -komennolla
+hakemistossa `frontend/` (`.nvmrc`). Dockerin frontend-build käyttää samaa
+Node-versiota.
+
+Frontendin voi käynnistää myös paikallisesti komennolla `npm start`
+hakemistossa `frontend/`, kun backend on käynnissä Docker Composella.
+Kehityspalvelin välittää `/api/`-pyynnöt osoitteeseen `http://localhost:3001`
+ja poistaa `/api`-etuliitteen, kuten Dockerin Nginx-välityskin.
+
 Backendin TypeScript-koodin voi kääntää hakemistossa `backend/` komennolla
 `npm run build`.
+
+Frontendin voi kääntää ja sen tyypit tarkistaa hakemistossa `frontend/`
+komennoilla `npm run build` ja `npm run typecheck`. Frontendin nykyiset
+TypeScript-testit voi suorittaa komennolla `npm test -- --watchAll=false`.
+
+Frontendin tuotantobuildi sisältää source mapit, joiden mukana lähdekoodi on
+selaimen saatavilla. Kahden riippuvuuden npm-paketeista puuttuvat map-tiedostot
+palautetaan hakemistosta `frontend/source-maps/` ennen buildia ja
+kehityspalvelimen käynnistystä. Kartat vastaavat lukittuja riippuvuusversioita;
+versioita päivitettäessä generaattorin versiot ja lähdecommitit tulee päivittää
+ja kartat muodostaa uudelleen komennolla
+`npm run generate:dependency-source-maps` (vaatii verkkoyhteyden).
+Generaattori tarkistaa käännetyn JavaScriptin ennen karttojen tallentamista.
+Riippuvuuksien lähdekoodin lisenssiehdot sisältyvät buildin tiedostoon
+`source-map-licenses.txt`.
 
 ## Track-rajapinta
 
