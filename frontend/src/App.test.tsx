@@ -220,10 +220,10 @@ test('sends the audio file and edited metadata together and reports success', as
   const body = request?.body as FormData;
   expect(body.get('audio')).toBe(audioFile);
   expect(JSON.parse(String(body.get('payload'))).tracks[0].title).toBe('Edited title');
-  expect(await screen.findByRole('status')).toHaveTextContent('Metadata lähetetty onnistuneesti.');
+  expect(await screen.findByRole('status')).toHaveTextContent('Metadata ja audio lähetetty onnistuneesti.');
 });
 
-test('clarifies that metadata is logged but not stored', async () => {
+test('reports successful forwarding when the backend accepts the submission', async () => {
   global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 202 });
   mockParseBlob.mockResolvedValue({
     common: { title: 'Test' },
@@ -240,7 +240,7 @@ test('clarifies that metadata is logged but not stored', async () => {
   userEvent.click(screen.getByRole('button', { name: 'Lähetä' }));
 
   expect(await screen.findByRole('status')).toHaveTextContent(
-    'Metadata vastaanotettiin ja kirjattiin backendin lokiin, mutta sitä ei tallenneta pysyvästi.'
+    'Metadata ja audio lähetetty onnistuneesti.'
   );
 });
 
@@ -376,7 +376,7 @@ test('disables sending until a pending request completes and allows retry after 
     expect(screen.getByRole('button', { name: 'Lähetä' })).toBeEnabled();
     expect(consoleError).toHaveBeenCalledWith('Error sending metadata:', expect.any(Error));
     userEvent.click(screen.getByRole('button', { name: 'Lähetä' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Metadata lähetetty onnistuneesti.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Metadata ja audio lähetetty onnistuneesti.');
     expect(global.fetch).toHaveBeenCalledTimes(2);
   } finally {
     consoleError.mockRestore();

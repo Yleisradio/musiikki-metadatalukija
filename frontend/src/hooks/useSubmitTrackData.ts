@@ -21,14 +21,7 @@ export function useSubmitTrackData(trackMetadata: TrackMetadata | undefined, aud
             if (!response.ok) {
                 throw new Error(`Metadatan lähetys epäonnistui (HTTP ${response.status}).`);
             }
-            if (response.status === 202) {
-                notify(
-                    "Metadata vastaanotettiin ja kirjattiin backendin lokiin, mutta sitä ei tallenneta pysyvästi.",
-                    "info"
-                );
-            } else {
-                notify("Metadata lähetetty onnistuneesti.", "success");
-            }
+            notify("Metadata ja audio lähetetty onnistuneesti.", "success");
         } catch (error) {
             console.error("Error sending metadata:", error);
             notify(

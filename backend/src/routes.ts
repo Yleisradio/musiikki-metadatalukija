@@ -14,7 +14,7 @@ export function createRoutes(maxAudioFileSize = MAX_AUDIO_FILE_SIZE) {
     }
     try {
       await receiveTrackData(request, maxAudioFileSize);
-      response.status(202).json({ status: "accepted", forwarded: false });
+      response.status(202).json({ status: "accepted", forwarded: true });
     } catch (error) {
       next(error);
     }

@@ -54,16 +54,16 @@ test("uses the current edited payload and prevents another send while pending", 
         await required(pending);
     });
     expect(result.current.isSending).toBe(false);
-    expect(screen.getByRole("status")).toHaveTextContent("Metadata lähetetty onnistuneesti.");
+    expect(screen.getByRole("status")).toHaveTextContent("Metadata ja audio lähetetty onnistuneesti.");
 });
 
-test("distinguishes a logged-only response from persistent delivery", async () => {
+test("reports successful forwarding for an accepted response", async () => {
     jest.mocked(global.fetch).mockResolvedValue(response(202));
     const { result } = renderHook(() => useSubmitTrackData(trackMetadata, audioFile), { wrapper: NotificationProvider });
     await act(async () => { await result.current.handleSubmitTrackData(); });
     expect(result.current.isSending).toBe(false);
     expect(screen.getByRole("status")).toHaveTextContent(
-        "Metadata vastaanotettiin ja kirjattiin backendin lokiin, mutta sitä ei tallenneta pysyvästi."
+        "Metadata ja audio lähetetty onnistuneesti."
     );
 });
 

@@ -3,6 +3,10 @@ services:
     build: ./backend
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      TRACK_METADATA_BASE_URL: ${TRACK_METADATA_BASE_URL:-}
+      TRACK_AUDIO_BASE_URL: ${TRACK_AUDIO_BASE_URL:-}
+      TRACK_FORWARD_USERNAME: ${TRACK_FORWARD_USERNAME:-}
+      TRACK_FORWARD_PASSWORD: ${TRACK_FORWARD_PASSWORD:-}
     ports:
       - "3001:3001"
     healthcheck:

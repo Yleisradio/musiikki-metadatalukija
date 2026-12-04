@@ -83,9 +83,33 @@ Riippuvuuksien lähdekoodin lisenssiehdot sisältyvät buildin tiedostoon
 Backend tarjoaa rajapinnan `POST /tracks`, joka näkyy Docker Composessa
 käyttöliittymälle osoitteessa `/api/tracks`. Rajapinta hyväksyy vain
 `multipart/form-data`-pyynnön, jossa on `audio`-tiedosto ja `payload`-kentässä
-JSON-muotoinen metadata. Backend kirjaa tällä hetkellä vain tiedoston nimen,
-koon ja sen, että payload vastaanotettiin. Se ei tallenna tai välitä dataa
-eteenpäin. Audiotiedoston enimmäiskoko on 400 MiB.
+JSON-muotoinen metadata. Backend lähettää metadatan JSON-muodossa ja audion
+alkuperäisinä tavuina erillisinä POST-pyyntöinä. Molempien polussa on sama,
+jokaista lähetystä varten generoitu tunniste: `metadata-lukija/{id}/metadata`
+ja `metadata-lukija/{id}/audio`. Audiotiedoston enimmäiskoko on 400 MiB;
+backend käyttää sen käsittelyyn väliaikaista levytilaa ja poistaa tiedoston
+pyynnön jälkeen.
+
+Välityksen kohteet asetetaan kunkin ympäristön ympäristömuuttujilla
+`TRACK_METADATA_BASE_URL` ja `TRACK_AUDIO_BASE_URL`. Ne ovat täydellisiä
+HTTP(S)-perusosoitteita, joiden mahdollisen polun perään edellä mainitut
+polut lisätään. Molemmat asetukset vaaditaan. Esimerkiksi Docker Composessa
+ne voi antaa juurihakemiston `.env`-tiedostossa tai komentoympäristössä:
+
+```text
+TRACK_METADATA_BASE_URL=http://host.docker.internal:8080
+TRACK_AUDIO_BASE_URL=http://host.docker.internal:8080
+TRACK_FORWARD_USERNAME=kehittaja
+TRACK_FORWARD_PASSWORD=salasana
+```
+
+Paikallisen vastaanottajan Basic-tunnistautumista varten asetetaan molemmat
+`TRACK_FORWARD_USERNAME` ja `TRACK_FORWARD_PASSWORD`; samaa tunnusta käytetään
+molempiin pyyntöihin. Jätä molemmat pois, kun tunnistautumista ei tarvita.
+Käytä oikeille tunnuksille salaisuuksien hallintaa äläkä tallenna niitä
+versionhallintaan. Basic-tunnus kulkee salaamattomana ilman HTTPS:ää.
+Composessa `localhost` viittaa backend-konttiin, joten isäntäkoneen palveluun
+voi viitata esimerkiksi osoitteella `host.docker.internal`.
 
 Rajapintaa voi kutsua esimerkiksi näin:
 
@@ -95,8 +119,13 @@ curl -X POST http://localhost:3000/api/tracks \
   -F 'payload={"tracks":[{"title":"Esimerkki"}]}'
 ```
 
-Onnistunut vastaanotto palauttaa HTTP 202 -vastauksen. JSON- tai muun
-sisältötyypin pyyntö palauttaa HTTP 415. Lokituksen tasoa voi säätää
-ympäristömuuttujalla `LOG_LEVEL` (oletus `info`).
+Onnistunut välitys palauttaa HTTP 202 -vastauksen, kun molemmat vastaanottavat
+rajapinnat ovat vastanneet onnistuneesti; tämä ei takaa vastaanottajan pysyvää
+tallennusta. Jos metadata onnistuu mutta audio epäonnistuu, vastaanottajalle voi
+jäädä keskeneräinen pari. Uusi lähetys saa uuden tunnisteen; vastaanottajan
+tulee vanhentaa keskeneräiset parit. Puuttuva tai virheellinen välitysasetus
+palauttaa HTTP 503 ja vastaanottajan virhe HTTP 502. Virheellinen JSON palauttaa
+HTTP 400 ja muu kuin multipart-sisältötyyppi HTTP 415. Lokituksen tasoa voi
+säätää ympäristömuuttujalla `LOG_LEVEL` (oletus `info`).
 
 Backendin testit voi suorittaa hakemistossa `backend/` komennolla `npm test`.
