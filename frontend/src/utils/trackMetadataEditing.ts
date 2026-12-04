@@ -19,36 +19,10 @@ function updateTrackValue<T>(track: T, path: MetadataPath, nextValue: unknown): 
     return updated as T;
 }
 
-export function hasTrackNumber(value: unknown) {
-    return value !== "" && value != null && Number.isFinite(Number(value));
-}
-
-function makeTrackCatalogNumber(albumCatalogNumber: unknown, trackNumber: unknown) {
-    if (!albumCatalogNumber || !hasTrackNumber(trackNumber)) return "";
-    const number = Number(trackNumber);
-    return `${albumCatalogNumber}-${number < 10 ? `0${number}` : number}`;
-}
-
 export function updateMetadataField<T>(metadata: T, path: MetadataPath, value: unknown, {
-    mirrorPath,
-    updateTrackCatalogNumber = false
-}: { mirrorPath?: MetadataPath; updateTrackCatalogNumber?: boolean } = {}): T {
+    mirrorPath
+}: { mirrorPath?: MetadataPath } = {}): T {
     let updated = updateTrackValue(metadata, path, value);
     if (mirrorPath) updated = updateTrackValue(updated, mirrorPath, value);
-
-    if (updateTrackCatalogNumber) {
-        const trackNumberPath = ["tracks", 0, "track_number"];
-        const previousTrackNumber = getValue(metadata, trackNumberPath);
-        const nextTrackNumber = getValue(updated, trackNumberPath);
-        const albumCatalogNumber = getValue(updated, ["tracks", 0, "album", "custom", "CustomID"]);
-        if (hasTrackNumber(nextTrackNumber) || hasTrackNumber(previousTrackNumber)) {
-            updated = updateTrackValue(
-                updated,
-                ["tracks", 0, "custom", "CustomID"],
-                makeTrackCatalogNumber(albumCatalogNumber, nextTrackNumber)
-            );
-        }
-    }
-
     return updated;
 }

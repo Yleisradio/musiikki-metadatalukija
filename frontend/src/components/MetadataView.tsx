@@ -1,7 +1,7 @@
 import { useState } from "react";
 import JsonMetadataPanel from "./JsonMetadataPanel";
 import { authorRoles, DEFAULT_AUTHOR_ROLE } from "../utils/authorRoles";
-import { getValue, hasTrackNumber, updateMetadataField } from "../utils/trackMetadataEditing";
+import { getValue, updateMetadataField } from "../utils/trackMetadataEditing";
 import { AudioMetadata, MetadataPath, TrackMetadata } from "../types";
 
 type SourcePath = MetadataPath | ((metadata: AudioMetadata) => MetadataPath | null);
@@ -11,8 +11,6 @@ interface Field {
     mirrorPath?: MetadataPath;
     type?: "number" | "checkbox";
     disabled?: boolean;
-    disabledWithTrackNumber?: boolean;
-    updateTrackCatalogNumber?: boolean;
     emptyValueFallback?: string;
     validLengths?: number[];
     validationMessage?: string;
@@ -62,19 +60,12 @@ function getLabelSourcePath(metadata: AudioMetadata): MetadataPath | null {
 }
 
 const fields: Field[] = [
-    {
-        label: "Kartuntatunnus (albumi)",
-        path: ["album", "custom", "CustomID"],
-        updateTrackCatalogNumber: true
-    },
-    { label: "Kartuntatunnus (track)", path: ["custom", "CustomID"], disabledWithTrackNumber: true },
     { label: "Kappaleen nimi", path: ["title"], sourcePath: ["common", "title"] },
     {
         label: "Uranumero",
         path: ["track_number"],
         type: "number",
-        sourcePath: ["common", "track", "no"],
-        updateTrackCatalogNumber: true
+        sourcePath: ["common", "track", "no"]
     },
     { label: "Albumin nimi", path: ["album", "title"], emptyValueFallback: " " },
     {
@@ -107,14 +98,12 @@ const fields: Field[] = [
     {
         label: "Fennica",
         path: ["custom", "finnish_content"],
-        mirrorPath: ["album", "custom", "finnish_content"],
         type: "checkbox",
         columnClass: "col-6"
     },
     {
         label: "Yle Master",
         path: ["custom", "yle_master"],
-        mirrorPath: ["album", "custom", "yle_master"],
         type: "checkbox",
         disabled: true,
         columnClass: "col-6"
@@ -141,10 +130,9 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
     const columnClass = `col-12 col-xl-${12 / Math.max(visiblePanels, 1)}`;
     const authors = trackMetadata.tracks[0]?.artists_publishing_ownerships ?? [];
 
-    const handleFieldChange = (path: MetadataPath, value: unknown, mirrorPath?: MetadataPath, updateTrackCatalogNumber?: boolean) => {
+    const handleFieldChange = (path: MetadataPath, value: unknown, mirrorPath?: MetadataPath) => {
         onTrackMetadataChange(updateMetadataField(trackMetadata, path, value, {
-            mirrorPath,
-            updateTrackCatalogNumber
+            mirrorPath
         }));
     };
 
@@ -162,8 +150,6 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
         mirrorPath,
         type,
         disabled,
-        disabledWithTrackNumber,
-        updateTrackCatalogNumber,
         emptyValueFallback,
         validLengths,
         validationMessage,
@@ -179,8 +165,7 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
         if (value != null && typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
             throw new Error(`Invalid metadata field value at ${trackPath.join(".")}`);
         }
-        const trackNumber = getValue(trackMetadata, ["tracks", 0, "track_number"]);
-        const isDisabled = disabled || (disabledWithTrackNumber && hasTrackNumber(trackNumber));
+        const isDisabled = disabled;
         const isValidLength = !validLengths || validLengths.includes(String(value ?? "").length);
         const focusField = () => handleFieldFocus(
             mirrorTrackPath ? [trackPath, mirrorTrackPath] : [trackPath],
@@ -210,13 +195,13 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
                             id={id}
                             className="form-check-input"
                             type="checkbox"
-                            checked={Boolean(value)}
+                            checked={value === "yes"}
                             disabled={isDisabled}
                             style={isDisabled ? { pointerEvents: "none" } : undefined}
                             title={isDisabled ? "Disabloitu" : undefined}
                             onFocus={focusField}
                             onChange={(event) =>
-                                handleFieldChange(trackPath, event.target.checked, mirrorTrackPath)
+                                handleFieldChange(trackPath, event.target.checked ? "yes" : "no", mirrorTrackPath)
                             }
                         />
                     </div>
@@ -248,7 +233,7 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
                                     ? nextValue.slice(emptyValueFallback.length) || emptyValueFallback
                                     : nextValue || emptyValueFallback)
                                 : nextValue;
-                            handleFieldChange(trackPath, normalizedValue, mirrorTrackPath, updateTrackCatalogNumber);
+                            handleFieldChange(trackPath, normalizedValue, mirrorTrackPath);
                         }}
                     />
                 )}
@@ -293,7 +278,7 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
                 <h2 className="h5 mb-3">Metadatalomake</h2>
                 <section className="card card-body shadow-sm metadata-card">
                     <form className="row g-3" onSubmit={(event) => event.preventDefault()}>
-                        {fields.slice(0, 5).map(renderField)}
+                        {fields.slice(0, 3).map(renderField)}
                         <div className="col-12 border-top pt-3">
                             <div className="d-flex align-items-center gap-2 mb-2">
                                 <h3 className="h6 mb-0">Tekijät</h3>
@@ -380,7 +365,7 @@ function MetadataView({ trackMetadata, originalMetadata, onTrackMetadataChange, 
                         </div>
                         <div className="col-12 border-top pt-3">
                             <div className="row g-3">
-                                {fields.slice(5).map(renderField)}
+                                {fields.slice(3).map(renderField)}
                             </div>
                         </div>
                     </form>

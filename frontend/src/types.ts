@@ -35,15 +35,14 @@ export interface TrackMetadata {
             artists_master_ownerships: { artist: { full_name: string } }[];
             master_ownerships: { label: { label_name: string } }[];
             album_ref: string;
-            custom: TrackCustom;
+            custom: { CustomID: "DIGI" };
         };
     }[];
 }
 
 interface TrackCustom {
-    CustomID: string;
-    finnish_content: boolean;
-    yle_master: boolean;
+    finnish_content: "yes" | "no";
+    yle_master: "yes" | "no";
 }
 
 export interface SummaryData {

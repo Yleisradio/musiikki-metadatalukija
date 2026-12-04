@@ -101,9 +101,8 @@ export function mapItunesMetadataToTrack(metadata: AudioMetadata): TrackMetadata
                 rights_type: { key: DEFAULT_AUTHOR_ROLE }
             })),
             custom: {
-                CustomID: "",
-                finnish_content: false,
-                yle_master: false
+                finnish_content: "no",
+                yle_master: "no"
             },
             album: {
                 title: " ",
@@ -115,9 +114,7 @@ export function mapItunesMetadataToTrack(metadata: AudioMetadata): TrackMetadata
                 }],
                 album_ref: "Ei kataloginumeroa",
                 custom: {
-                    CustomID: "",
-                    finnish_content: false,
-                    yle_master: false
+                    CustomID: "DIGI"
                 }
             }
         }]

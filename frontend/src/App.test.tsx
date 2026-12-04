@@ -32,7 +32,7 @@ test('renders the metadata reader and audio upload instructions', () => {
   expect(screen.getByText(/pudota audiotiedosto tai klikkaa tästä/i)).toBeInTheDocument();
 });
 
-test('updates the track catalog number as the album ID is typed or pasted', async () => {
+test.each([false, true])('sends the specified custom objects with Fennica checked: %s', async (fennica) => {
   const metadata = addItunesMarker({
     common: { title: 'Test', track: { no: 3 } }
   });
@@ -47,19 +47,10 @@ test('updates the track catalog number as the album ID is typed or pasted', asyn
   await screen.findByRole('tab', { name: 'Metadatan muokkaus ja lähetys' });
   userEvent.click(screen.getByRole('tab', { name: 'Metadatan muokkaus ja lähetys' }));
 
-  const albumId = screen.getByLabelText('Kartuntatunnus (albumi)');
-  const trackId = screen.getByLabelText('Kartuntatunnus (track)');
-  for (const [character, expected] of [['A', 'A-03'], ['B', 'AB-03'], ['1', 'AB1-03']]) {
-    userEvent.type(albumId, character);
-    expect(trackId).toHaveValue(expected);
-  }
-
-  userEvent.clear(albumId);
-  expect(trackId).toHaveValue('');
-  userEvent.paste(albumId, 'PASTED-123');
-  expect(albumId).toHaveValue('PASTED-123');
-  expect(trackId).toHaveValue('PASTED-123-03');
-  expect(screen.getByLabelText('Uranumero')).toHaveValue(3);
+  expect(screen.queryByLabelText('Kartuntatunnus (albumi)')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Kartuntatunnus (track)')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Uranumero'), { target: { value: '9' } });
+  if (fennica) userEvent.click(screen.getByLabelText('Fennica'));
 
   userEvent.click(screen.getByRole('button', { name: 'Lähetä' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
@@ -68,8 +59,9 @@ test('updates the track catalog number as the album ID is typed or pasted', asyn
   const sentTrack = JSON.parse(String(body.get('payload'))).tracks[0];
   expect(body.get('audio')).toBeInstanceOf(File);
   expect((body.get('audio') as File).name).toBe('test.m4a');
-  expect(sentTrack.album.custom.CustomID).toBe('PASTED-123');
-  expect(sentTrack.custom.CustomID).toBe('PASTED-123-03');
+  expect(sentTrack.track_number).toBe(9);
+  expect(sentTrack.album.custom).toEqual({ CustomID: 'DIGI' });
+  expect(sentTrack.custom).toEqual({ finnish_content: fennica ? 'yes' : 'no', yle_master: 'no' });
 });
 
 test('shows editable, mapped and original metadata side by side and keeps original unchanged', async () => {

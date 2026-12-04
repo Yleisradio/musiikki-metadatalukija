@@ -38,8 +38,8 @@ test('renders mapped metadata in the editable form and JSON panel', () => {
   expect(screen.getByLabelText<HTMLSelectElement>('Rooli').selectedOptions[0]).toHaveTextContent('Tekijä');
   expect(screen.getByLabelText('Levy-yhtiö')).toHaveValue('Test Label');
   expect(screen.getByLabelText('Kataloginumero')).toHaveValue('Ei kataloginumeroa');
-  expect(screen.getByLabelText('Kartuntatunnus (albumi)')).toHaveValue('');
-  expect(screen.getByLabelText('Kartuntatunnus (track)')).toBeDisabled();
+  expect(screen.queryByLabelText('Kartuntatunnus (albumi)')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Kartuntatunnus (track)')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Fennica')).not.toBeChecked();
   expect(screen.getByLabelText('Yle Master')).not.toBeChecked();
   expect(screen.getByLabelText('Fennica')).toBeEnabled();
@@ -150,7 +150,6 @@ test('edits mapped track fields through the form', () => {
     <MetadataView trackMetadata={trackMetadata} onTrackMetadataChange={onTrackMetadataChange} />
   );
 
-  expect(screen.getByLabelText('Kartuntatunnus (track)')).toBeEnabled();
   fireEvent.change(screen.getByLabelText('Kappaleen nimi'), { target: { value: 'Edited' } });
   expect(onTrackMetadataChange).toHaveBeenLastCalledWith({
     ...trackMetadata,
@@ -166,8 +165,6 @@ test('edits mapped track fields through the form', () => {
     />
   );
   expect(container.querySelector('pre')).toHaveTextContent('"title": "Edited"');
-  fireEvent.change(screen.getByLabelText('Kartuntatunnus (track)'), { target: { value: 'DIGI-1234-02' } });
-  expect(onTrackMetadataChange.mock.lastCall[0].tracks[0].custom.CustomID).toBe('DIGI-1234-02');
 });
 
 test('updates the artist name on both track and album', () => {
@@ -203,13 +200,11 @@ test('renders Fennica enabled and Yle Master disabled at the end of the form on 
   expect(fennica.closest('.col-6')).toBeInTheDocument();
   expect(yleMaster.closest('.col-6')).toBeInTheDocument();
   expect(fennica.closest('form')).toBe(yleMaster.closest('form'));
-  expect(trackMetadata.tracks[0].custom.finnish_content).toBe(false);
-  expect(trackMetadata.tracks[0].album.custom.finnish_content).toBe(false);
-  expect(trackMetadata.tracks[0].custom.yle_master).toBe(false);
-  expect(trackMetadata.tracks[0].album.custom.yle_master).toBe(false);
+  expect(trackMetadata.tracks[0].custom).toEqual({ finnish_content: 'no', yle_master: 'no' });
+  expect(trackMetadata.tracks[0].album.custom).toEqual({ CustomID: 'DIGI' });
 });
 
-test('updates Fennica on both track and album when toggled', () => {
+test('updates only track Fennica as yes or no when toggled', () => {
   const onTrackMetadataChange = jest.fn<void, [TrackMetadata]>();
   const trackMetadata = mapMetadataToTrack(addItunesMarker({ common: {} }));
   const { rerender, container } = render(
@@ -218,17 +213,17 @@ test('updates Fennica on both track and album when toggled', () => {
 
   userEvent.click(screen.getByLabelText('Fennica'));
   let updatedMetadata = onTrackMetadataChange.mock.lastCall[0];
-  expect(updatedMetadata.tracks[0].custom.finnish_content).toBe(true);
-  expect(updatedMetadata.tracks[0].album.custom.finnish_content).toBe(true);
-  expect(trackMetadata.tracks[0].custom.finnish_content).toBe(false);
+  expect(updatedMetadata.tracks[0].custom).toEqual({ finnish_content: 'yes', yle_master: 'no' });
+  expect(updatedMetadata.tracks[0].album.custom).toEqual({ CustomID: 'DIGI' });
+  expect(trackMetadata.tracks[0].custom.finnish_content).toBe('no');
   rerender(<MetadataView trackMetadata={updatedMetadata} onTrackMetadataChange={onTrackMetadataChange} />);
   expect(screen.getByLabelText('Fennica')).toBeChecked();
-  expect(container.querySelector('pre')).toHaveTextContent('"finnish_content": true');
+  expect(container.querySelector('pre')).toHaveTextContent('"finnish_content": "yes"');
 
   userEvent.click(screen.getByLabelText('Fennica'));
   updatedMetadata = onTrackMetadataChange.mock.lastCall[0];
-  expect(updatedMetadata.tracks[0].custom.finnish_content).toBe(false);
-  expect(updatedMetadata.tracks[0].album.custom.finnish_content).toBe(false);
+  expect(updatedMetadata.tracks[0].custom).toEqual({ finnish_content: 'no', yle_master: 'no' });
+  expect(updatedMetadata.tracks[0].album.custom).toEqual({ CustomID: 'DIGI' });
   rerender(<MetadataView trackMetadata={updatedMetadata} onTrackMetadataChange={onTrackMetadataChange} />);
   expect(screen.getByLabelText('Fennica')).not.toBeChecked();
 });
@@ -350,10 +345,9 @@ test('highlights metadata paths when a disabled field is clicked', () => {
   expect(Array.from(editedSection.querySelectorAll<HTMLElement>('.json-line-highlight'))
     .map((line) => JSON.parse(required(line.dataset.jsonPath))))
     .toEqual([
-      ['tracks', 0, 'custom', 'yle_master'],
-      ['tracks', 0, 'album', 'custom', 'yle_master']
+      ['tracks', 0, 'custom', 'yle_master']
     ]);
 
   fireEvent.keyDown(disabledField, { key: 'Enter' });
-  expect(container.querySelectorAll('.json-line-highlight')).toHaveLength(2);
+  expect(container.querySelectorAll('.json-line-highlight')).toHaveLength(1);
 });

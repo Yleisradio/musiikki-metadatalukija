@@ -26,9 +26,8 @@ test('maps iTunes metadata to the complete sending payload', () => {
         rights_type: { key: 'author' }
       }],
       custom: {
-        CustomID: '',
-        finnish_content: false,
-        yle_master: false
+        finnish_content: 'no',
+        yle_master: 'no'
       },
       album: {
         title: ' ',
@@ -39,11 +38,7 @@ test('maps iTunes metadata to the complete sending payload', () => {
           label: { label_name: 'Test Label' }
         }],
         album_ref: 'Ei kataloginumeroa',
-        custom: {
-          CustomID: '',
-          finnish_content: false,
-          yle_master: false
-        }
+        custom: { CustomID: 'DIGI' }
       }
     }]
   });
