@@ -64,8 +64,10 @@ test('updates the track catalog number as the album ID is typed or pasted', asyn
   userEvent.click(screen.getByRole('button', { name: 'Lähetä' }));
   await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
   const body = jest.mocked(global.fetch).mock.calls[0][1]?.body;
-  if (typeof body !== 'string') throw new Error('Expected a JSON request body');
-  const sentTrack = JSON.parse(body).tracks[0];
+  if (!(body instanceof FormData)) throw new Error('Expected a multipart request body');
+  const sentTrack = JSON.parse(String(body.get('payload'))).tracks[0];
+  expect(body.get('audio')).toBeInstanceOf(File);
+  expect((body.get('audio') as File).name).toBe('test.m4a');
   expect(sentTrack.album.custom.CustomID).toBe('PASTED-123');
   expect(sentTrack.custom.CustomID).toBe('PASTED-123-03');
 });
@@ -203,7 +205,7 @@ test('does not notify when the audio file has iTunes metadata markers', async ()
     .not.toBeInTheDocument();
 });
 
-test('sends the edited metadata to the backend and reports success', async () => {
+test('sends the audio file and edited metadata together and reports success', async () => {
   global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 201 });
   mockParseBlob.mockResolvedValue({
     common: { title: 'Original title' },
@@ -211,24 +213,25 @@ test('sends the edited metadata to the backend and reports success', async () =>
   });
   renderApp();
 
-  userEvent.upload(
-    screen.getByLabelText('Valitse audiotiedosto'),
-    new File(['audio'], 'test.m4a', { type: 'audio/mp4' })
-  );
+  const audioFile = new File(['audio'], 'test.m4a', { type: 'audio/mp4' });
+  userEvent.upload(screen.getByLabelText('Valitse audiotiedosto'), audioFile);
   await screen.findByRole('tab', { name: 'Metadatan muokkaus ja lähetys' });
   userEvent.click(screen.getByRole('tab', { name: 'Metadatan muokkaus ja lähetys' }));
   fireEvent.change(screen.getByLabelText('Kappaleen nimi'), { target: { value: 'Edited title' } });
   userEvent.click(screen.getByRole('button', { name: 'Lähetä' }));
 
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/tracks', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: expect.stringContaining('"title":"Edited title"')
-  }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+  const request = jest.mocked(global.fetch).mock.calls[0][1];
+  expect(request?.method).toBe('POST');
+  expect(request?.headers).toBeUndefined();
+  expect(request?.body).toBeInstanceOf(FormData);
+  const body = request?.body as FormData;
+  expect(body.get('audio')).toBe(audioFile);
+  expect(JSON.parse(String(body.get('payload'))).tracks[0].title).toBe('Edited title');
   expect(await screen.findByRole('status')).toHaveTextContent('Metadata lähetetty onnistuneesti.');
 });
 
-test('clarifies that metadata is only logged when no upstream is configured', async () => {
+test('clarifies that metadata is logged but not stored', async () => {
   global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 202 });
   mockParseBlob.mockResolvedValue({
     common: { title: 'Test' },

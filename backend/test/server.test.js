@@ -24,102 +24,66 @@ function post(url, body, contentType = "application/json") {
   });
 }
 
-test("forwards the track JSON and the upstream response", async (t) => {
-  let received;
-  const upstream = http.createServer(async (request, response) => {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    received = { method: request.method, url: request.url, contentType: request.headers["content-type"], body: JSON.parse(body) };
-    response.writeHead(201, { "content-type": "application/json", location: "/tracks/42" });
-    response.end(JSON.stringify({ id: 42 }));
-  });
-  const upstreamUrl = await listen(t, upstream);
-  const url = await listen(t, http.createServer(createApp(`${upstreamUrl}/create?source=frontend`)));
-  const track = { tracks: [{ title: "Test", custom: { finnish_content: false } }] };
-
-  const response = await post(url, JSON.stringify(track));
-  assert.equal(response.status, 201);
-  assert.equal(response.headers.get("location"), "/tracks/42");
-  assert.match(response.headers.get("content-type"), /^application\/json/);
-  assert.deepEqual(await response.json(), { id: 42 });
-  assert.deepEqual(received, {
-    method: "POST", url: "/create?source=frontend", contentType: "application/json", body: track,
-  });
-});
-
-test("preserves upstream errors and empty responses", async (t) => {
-  const upstream = http.createServer((request, response) => {
-    if (request.url === "/error") {
-      response.writeHead(422, { "content-type": "application/json" });
-      response.end('{"error":"invalid track"}');
-    } else {
-      response.writeHead(204);
-      response.end();
-    }
-  });
-  const upstreamUrl = await listen(t, upstream);
-  const errorUrl = await listen(t, http.createServer(createApp(`${upstreamUrl}/error`)));
-  const emptyUrl = await listen(t, http.createServer(createApp(`${upstreamUrl}/empty`)));
-  const errorResponse = await post(errorUrl, "{}");
-  assert.equal(errorResponse.status, 422);
-  assert.deepEqual(await errorResponse.json(), { error: "invalid track" });
-  const emptyResponse = await post(emptyUrl, "{}");
-  assert.equal(emptyResponse.status, 204);
-  assert.equal(await emptyResponse.text(), "");
-});
-
-test("validates requests when no upstream is configured", async (t) => {
-  const url = await listen(t, http.createServer(createApp("")));
+test("requires multipart data containing an audio file and JSON payload", async (t) => {
+  const url = await listen(t, http.createServer(createApp()));
   assert.deepEqual(await (await fetch(`${url}/health`)).json(), { status: "ok" });
-  const cases = [
-    [() => fetch(`${url}/missing`), 404, "Not found"],
-    [() => post(url, "{}", "text/plain"), 415, "Content-Type must be application/json"],
-    [() => post(url, "{"), 400, "Invalid JSON"],
-    [() => post(url, "[]"), 400, "Request body must be a JSON object"],
-    [() => post(url, ""), 400, "Invalid JSON"],
-    [() => post(url, JSON.stringify({ value: "a".repeat(1024 * 1024) })), 413, "Request body is too large"],
-  ];
-  for (const [request, status, message] of cases) {
-    const response = await request();
-    assert.equal(response.status, status);
-    assert.deepEqual(await response.json(), { error: message });
+
+  for (const contentType of ["application/json", "text/plain"]) {
+    const response = await post(url, "{}", contentType);
+    assert.equal(response.status, 415);
+    assert.deepEqual(await response.json(), { error: "Content-Type must be multipart/form-data" });
   }
-  assert.throws(() => createApp("file:///tmp/track"), /TRACK_API_URL/);
-  assert.throws(() => createApp("https://user:password@example.com/tracks"), /TRACK_API_URL/);
+  const missingParts = await post(
+    url,
+    '--test-boundary\r\nContent-Disposition: form-data; name="payload"\r\n\r\n{}\r\n--test-boundary--\r\n',
+    "multipart/form-data; boundary=test-boundary",
+  );
+  assert.equal(missingParts.status, 400);
 });
 
-test("accepts track metadata for logging when no upstream is configured", async (t) => {
-  const url = await listen(t, http.createServer(createApp("")));
-  const metadata = { tracks: [{ title: "Test" }] };
+test("accepts audio and track JSON together as multipart data and only logs arrival", async (t) => {
+  const url = await listen(t, http.createServer(createApp()));
+  const boundary = "test-audio-and-payload";
+  const body = [
+    `--${boundary}`,
+    'Content-Disposition: form-data; name="audio"; filename="test.m4a"',
+    "Content-Type: audio/mp4",
+    "",
+    "audio-bytes",
+    `--${boundary}`,
+    'Content-Disposition: form-data; name="payload"',
+    "Content-Type: application/json",
+    "",
+    '{"tracks":[{"title":"Test"}]}',
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+  const response = await post(url, body, `multipart/form-data; boundary=${boundary}`);
 
-  const response = await post(url, JSON.stringify(metadata));
   assert.equal(response.status, 202);
   assert.deepEqual(await response.json(), { status: "accepted", forwarded: false });
 });
 
-test("reports upstream connection failures and timeouts", async (t) => {
-  const failedUrl = await listen(t, http.createServer(createApp("http://127.0.0.1:0/tracks")));
-  const failedResponse = await post(failedUrl, "{}");
-  assert.equal(failedResponse.status, 502);
-  assert.deepEqual(await failedResponse.json(), { error: "Track API request failed" });
+test("rejects audio files larger than the configured maximum", async (t) => {
+  const url = await listen(t, http.createServer(createApp(5)));
+  const boundary = "oversized-audio";
+  const body = [
+    `--${boundary}`,
+    'Content-Disposition: form-data; name="audio"; filename="test.m4a"',
+    "Content-Type: audio/mp4",
+    "",
+    "123456",
+    `--${boundary}`,
+    'Content-Disposition: form-data; name="payload"',
+    "",
+    "{}",
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+  const response = await post(url, body, `multipart/form-data; boundary=${boundary}`);
 
-  const upstream = http.createServer((_request, response) => {
-    setTimeout(() => response.end("{}"), 150);
-  });
-  const upstreamUrl = await listen(t, upstream);
-  const timeoutUrl = await listen(t, http.createServer(createApp(upstreamUrl, 25)));
-  const timeoutResponse = await post(timeoutUrl, "{}");
-  assert.equal(timeoutResponse.status, 504);
-  assert.deepEqual(await timeoutResponse.json(), { error: "Track API request timed out" });
-
-  const slowBody = http.createServer((_request, response) => {
-    response.writeHead(200, { "content-type": "application/json" });
-    response.write('{"id":');
-    setTimeout(() => response.end("42}"), 150);
-  });
-  const slowBodyUrl = await listen(t, slowBody);
-  const slowResponseUrl = await listen(t, http.createServer(createApp(slowBodyUrl, 25)));
-  assert.equal((await post(slowResponseUrl, "{}")).status, 504);
+  assert.equal(response.status, 413);
+  assert.deepEqual(await response.json(), { error: "Audio file exceeds the maximum allowed size" });
 });
 
 test("handles unexpected errors without exposing details", async (t) => {

@@ -2,19 +2,21 @@ import { useCallback, useState } from "react";
 import { useNotification } from "../components/Notifications";
 import { TrackMetadata } from "../types";
 
-export function useSendMetadata(trackMetadata: TrackMetadata | undefined) {
+export function useSubmitTrackData(trackMetadata: TrackMetadata | undefined, audioFile: File | null) {
     const notify = useNotification();
     const [isSending, setIsSending] = useState(false);
 
-    const handleSendMetadata = useCallback(async () => {
-        if (!trackMetadata || isSending) return;
+    const handleSubmitTrackData = useCallback(async () => {
+        if (!trackMetadata || !audioFile || isSending) return;
 
         setIsSending(true);
         try {
+            const formData = new FormData();
+            formData.append("audio", audioFile);
+            formData.append("payload", JSON.stringify(trackMetadata));
             const response = await fetch("/api/tracks", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(trackMetadata)
+                body: formData
             });
             if (!response.ok) {
                 throw new Error(`Metadatan lähetys epäonnistui (HTTP ${response.status}).`);
@@ -38,7 +40,7 @@ export function useSendMetadata(trackMetadata: TrackMetadata | undefined) {
         } finally {
             setIsSending(false);
         }
-    }, [isSending, notify, trackMetadata]);
+    }, [audioFile, isSending, notify, trackMetadata]);
 
-    return { isSending, handleSendMetadata };
+    return { isSending, handleSubmitTrackData };
 }

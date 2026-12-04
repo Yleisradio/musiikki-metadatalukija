@@ -6,13 +6,13 @@ import MetadataView from "./components/MetadataView";
 import MetadataTabs, { MetadataTab } from "./components/MetadataTabs";
 import { useNotification } from "./components/Notifications";
 import { useMetadataReader } from "./hooks/useMetadataReader";
-import { useSendMetadata } from "./hooks/useSendMetadata";
+import { useSubmitTrackData } from "./hooks/useSubmitTrackData";
 
 function App() {
     const notify = useNotification();
     const [activeTab, setActiveTab] = useState<MetadataTab>("main");
-    const { fileName, metadata, handleFileUpload, setTrackMetadata } = useMetadataReader();
-    const { isSending, handleSendMetadata } = useSendMetadata(metadata?.trackMetadata);
+    const { fileName, metadata, audioFile, handleFileUpload, setTrackMetadata } = useMetadataReader();
+    const { isSending, handleSubmitTrackData } = useSubmitTrackData(metadata?.trackMetadata, audioFile);
 
     return (
         <main className="container-fluid app-shell">
@@ -36,7 +36,7 @@ function App() {
                             trackMetadata={metadata.trackMetadata}
                             originalMetadata={metadata.originalMetadata}
                             onTrackMetadataChange={setTrackMetadata}
-                            onSend={handleSendMetadata}
+                            onSend={handleSubmitTrackData}
                             isSending={isSending}
                         />
                     </div>

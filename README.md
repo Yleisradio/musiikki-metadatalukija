@@ -81,34 +81,22 @@ Riippuvuuksien lähdekoodin lisenssiehdot sisältyvät buildin tiedostoon
 ## Track-rajapinta
 
 Backend tarjoaa rajapinnan `POST /tracks`, joka näkyy Docker Composessa
-käyttöliittymälle osoitteessa `/api/tracks`. Se välittää JSON-objektin
-sellaisenaan ulkoiseen rajapintaan HTTP POST -pyyntönä. Esimerkiksi frontendin
-muodostama `{ "tracks": [...] }` -rakenne sopii pyyntöön. Backend ei tallenna
-trackia itse eikä tarkista sen sisältöä ulkoisen rajapinnan skeemaa vasten.
-
-Aseta ympäristömuuttujaan `TRACK_API_URL` ulkoisen POST-rajapinnan koko
-HTTP(S)-osoite ennen käynnistystä, jos metadata halutaan välittää eteenpäin,
-esimerkiksi:
-
-```bash
-TRACK_API_URL=https://example.com/tracks docker compose up --build
-```
+käyttöliittymälle osoitteessa `/api/tracks`. Rajapinta hyväksyy vain
+`multipart/form-data`-pyynnön, jossa on `audio`-tiedosto ja `payload`-kentässä
+JSON-muotoinen metadata. Backend kirjaa tällä hetkellä vain tiedoston nimen,
+koon ja sen, että payload vastaanotettiin. Se ei tallenna tai välitä dataa
+eteenpäin. Audiotiedoston enimmäiskoko on 400 MiB.
 
 Rajapintaa voi kutsua esimerkiksi näin:
 
 ```bash
 curl -X POST http://localhost:3000/api/tracks \
-  -H 'Content-Type: application/json' \
-  -d '{"tracks":[{"title":"Esimerkki"}]}'
+  -F 'audio=@esimerkki.m4a;type=audio/mp4' \
+  -F 'payload={"tracks":[{"title":"Esimerkki"}]}'
 ```
 
-Ilman osoitetta backend ottaa metadatan vastaan, kirjaa sen lokiin ja palauttaa
-HTTP 202 -vastauksen. Metadataa ei tällöin tallenneta pysyvästi eikä välitetä
-eteenpäin. Kun `TRACK_API_URL` on asetettu, ulkoisen rajapinnan vastauskoodi,
-vastaussisältö ja mahdolliset `Content-Type`- ja `Location`-otsakkeet
-välitetään kutsujalle. Yhteysvirhe palauttaa 502 ja 10 sekunnin aikakatkaisu
-504. Pyyntökoon yläraja on 1 MiB. Ulkoisen palvelun autentikointia ei ole
-vielä toteutettu. Lokituksen tasoa voi säätää ympäristömuuttujalla `LOG_LEVEL`
-(oletus `info`).
+Onnistunut vastaanotto palauttaa HTTP 202 -vastauksen. JSON- tai muun
+sisältötyypin pyyntö palauttaa HTTP 415. Lokituksen tasoa voi säätää
+ympäristömuuttujalla `LOG_LEVEL` (oletus `info`).
 
 Backendin testit voi suorittaa hakemistossa `backend/` komennolla `npm test`.

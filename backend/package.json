@@ -8,10 +8,12 @@
     "test": "npm run build && node --test test/*.test.js"
   },
   "dependencies": {
+    "busboy": "^1.6.0",
     "express": "^5.1.0",
     "pino": "^9.6.0"
   },
   "devDependencies": {
+    "@types/busboy": "^1.5.5",
     "@types/express": "^5.0.0",
     "@types/node": "^22.15.30",
     "typescript": "^5.8.3"

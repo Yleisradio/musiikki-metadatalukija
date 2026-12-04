@@ -6,10 +6,12 @@ import { MetadataResult, TrackMetadata } from "../types";
 export function useMetadataReader() {
     const notify = useNotification();
     const [state, setState] = useState<{ fileName: string; metadata: MetadataResult | null }>({ fileName: "", metadata: null });
+    const [audioFile, setAudioFile] = useState<File | null>(null);
 
     const handleFileUpload = useCallback(async (file: File | null) => {
         if (!file) return;
 
+        setAudioFile(file);
         setState({ fileName: file.name, metadata: null });
         try {
             const result = await readAudioMetadata(file);
@@ -39,5 +41,5 @@ export function useMetadataReader() {
         });
     }, []);
 
-    return { ...state, handleFileUpload, setTrackMetadata };
+    return { ...state, audioFile, handleFileUpload, setTrackMetadata };
 }

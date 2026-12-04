@@ -35,6 +35,7 @@ test("clears the previous result before reading and keeps edits separate from th
     const file = new File([], "first.m4a");
     await act(async () => { await result.current.handleFileUpload(file); });
     expect(result.current.fileName).toBe("first.m4a");
+    expect(result.current.audioFile).toBe(file);
     expect(result.current.metadata).toBe(first);
     expect(readAudioMetadata).toHaveBeenCalledWith(file);
 
@@ -60,6 +61,8 @@ test("clears the previous result before reading and keeps edits separate from th
     let pending: Promise<void> | undefined;
     act(() => { pending = result.current.handleFileUpload(new File([], "next.m4a")); });
     expect(result.current.fileName).toBe("next.m4a");
+    expect(result.current.audioFile).toBeInstanceOf(File);
+    expect(result.current.audioFile?.name).toBe("next.m4a");
     expect(result.current.metadata).toBeNull();
     await act(async () => {
         required(finish)({ status: "unrecognized" });

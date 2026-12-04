@@ -3,9 +3,9 @@ import { errorHandler, notFoundHandler } from "./errors";
 import { logger } from "./logger";
 import { createRoutes } from "./routes";
 
-export function createApp(trackApiUrl = process.env.TRACK_API_URL, timeoutMs = 10_000) {
+export function createApp(maxAudioFileSize?: number) {
   const app = express();
-  app.use(createRoutes(trackApiUrl, timeoutMs));
+  app.use(createRoutes(maxAudioFileSize));
   app.use(errorHandler);
   app.use(notFoundHandler);
   return app;

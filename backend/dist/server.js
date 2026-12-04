@@ -8,9 +8,9 @@ const express_1 = __importDefault(require("express"));
 const errors_1 = require("./errors");
 const logger_1 = require("./logger");
 const routes_1 = require("./routes");
-function createApp(trackApiUrl = process.env.TRACK_API_URL, timeoutMs = 10_000) {
+function createApp(maxAudioFileSize) {
     const app = (0, express_1.default)();
-    app.use((0, routes_1.createRoutes)(trackApiUrl, timeoutMs));
+    app.use((0, routes_1.createRoutes)(maxAudioFileSize));
     app.use(errors_1.errorHandler);
     app.use(errors_1.notFoundHandler);
     return app;
